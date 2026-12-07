@@ -72,6 +72,11 @@ export default function AuthPage({
               {help && <span className="auth-page__sr-only" id={`${variant}-${name}-help`}>{help}</span>}
             </div>
           ))}
+          {variant === "login" && footer && (
+            <nav className="auth-page__footer auth-page__footer--on-canvas" aria-label="Account navigation">
+              {footer}
+            </nav>
+          )}
           <button
             className="auth-page__submit"
             type="submit"
@@ -84,7 +89,9 @@ export default function AuthPage({
       </form>
       <div className="auth-page__messages">
         {feedback && <p className="auth-page__feedback" id={feedbackId} role={error ? "alert" : "status"}>{feedback}</p>}
-        <nav className="auth-page__footer" aria-label="Account navigation">{footer}</nav>
+        {variant !== "login" && (
+          <nav className="auth-page__footer" aria-label="Account navigation">{footer}</nav>
+        )}
       </div>
     </main>
   );
