@@ -106,11 +106,11 @@ describe("MongoDB account inventory", function () {
     return { user, cookie: `${config.cookieName}=${session.token}` };
   }
 
-  it("creates an empty profile for a new account without granting preview relics", async () => {
+  it("reads an empty inventory without creating a new account profile", async () => {
     const { user, cookie } = await player("new@example.com");
     await request(app).get("/api/game/inventory").set("Cookie", cookie)
       .expect(200, { capacity: 20, items: [] });
-    expect((await models.PlayerProfile.findOne({ userId: user._id })).inventory).to.have.length(0);
+    expect(await models.PlayerProfile.findOne({ userId: user._id })).to.equal(null);
   });
 
   it("keeps stored items across app recreation and isolates different accounts", async () => {

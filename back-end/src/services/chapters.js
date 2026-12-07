@@ -1,6 +1,6 @@
 "use strict";
 
-const { getChapter } = require("../data/chapters");
+const { chapters, getChapter } = require("../data/chapters");
 const { getStoryFact } = require("../data/storyFacts");
 const { HttpError } = require("../routes/auth");
 const {
@@ -17,12 +17,14 @@ function requireChapter(chapterId) {
   return chapter;
 }
 
-function requireChapterAccess(profile, chapter) {
-  if (!chapter.prerequisiteId) return;
-  const completed = (profile.chapterProgress || []).some(
+function chapterIsUnlocked(profile, chapter) {
+  return !chapter.prerequisiteId || (profile.chapterProgress || []).some(
     (entry) => entry.chapterId === chapter.prerequisiteId && entry.completedAt,
   );
-  if (!completed) {
+}
+
+function requireChapterAccess(profile, chapter) {
+  if (!chapterIsUnlocked(profile, chapter)) {
     const prerequisite = getChapter(chapter.prerequisiteId);
     throw new HttpError(403, `Complete ${prerequisite.title} to unlock this chapter.`);
   }
@@ -50,6 +52,22 @@ function progressFor(profile, chapterId) {
     entryId: entry?.lastEntryId ?? null,
     furthestEntryId: entry?.furthestEntryId ?? null,
     completedAt: entry?.completedAt ?? null,
+  };
+}
+
+function chapterMenuFor(profile) {
+  const unlocked = chapters.filter((chapter) => chapterIsUnlocked(profile, chapter));
+  const summaries = unlocked.map((chapter) => {
+    const { chapterId, ...progress } = progressFor(profile, chapter.id);
+    return { id: chapterId, title: chapter.title, ...progress };
+  });
+  const latest = summaries.at(-1);
+  return {
+    chapters: summaries,
+    continue: {
+      chapterId: latest.id,
+      entryId: latest.furthestEntryId ?? unlocked.at(-1).entryIds[0],
+    },
   };
 }
 
@@ -189,6 +207,7 @@ async function claimChapterReward(models, userId, chapterId) {
 }
 
 module.exports = {
+  chapterMenuFor,
   progressFor,
   recordProgress,
   completeChapter,
