@@ -32,6 +32,21 @@ const CHARACTER_PORTRAITS = {
   ivan: { src: ivan, width: 1500, height: 2799 },
 };
 
+const ENTRY_GREETINGS = {
+  ona: {
+    first: "Hello, I'm Ona. It's nice to meet you. How are you doing?",
+    returning: "It's good to see you again. How have you been?",
+  },
+  ivan: {
+    first: "Hey, I'm Ivan. Nice to meet you! How's your day going?",
+    returning: "Hey, you're back! How have you been?",
+  },
+  cislo: {
+    first: "Hello. What brings you here?",
+    returning: "You're back. Have you found anything new?",
+  },
+};
+
 export default function CharacterChat() {
   const { user, loading } = useAuth();
   const { name } = useParams();
@@ -77,21 +92,31 @@ function CharacterConversation({ checkingSession }) {
     setDraft("");
     setError("");
     setErrorStatus(null);
-    setPanelOpen(false);
     setLoading(true);
+    setPanelOpen(true);
 
     getChatHistory(name, { signal: controller.signal })
       .then((history) => {
-        if (active) {
-          setMessages(history);
-          setPanelOpen(history.length > 0);
-        }
+        if (!active) return;
+
+        const greetings = ENTRY_GREETINGS[name] ?? {
+          first: "Hello. Nice to meet you.",
+          returning: "Welcome back.",
+        };
+
+        const greeting = history.length > 0
+          ? greetings.returning
+          : greetings.first;
+
+        setMessages([
+          ...history,
+          { role: "assistant", content: greeting },
+        ]);
       })
       .catch((requestError) => {
         if (active && requestError.name !== "AbortError") {
           setError(requestError.message);
           setErrorStatus(requestError.status ?? null);
-          setPanelOpen(true);
         }
       })
       .finally(() => {
@@ -258,12 +283,6 @@ function CharacterConversation({ checkingSession }) {
             {waiting && (
               <p className="character-chat__status">
                 Loading conversation...
-              </p>
-            )}
-
-            {!waiting && messages.length === 0 && !error && (
-              <p className="character-chat__status">
-                No messages yet. Say hello.
               </p>
             )}
 
