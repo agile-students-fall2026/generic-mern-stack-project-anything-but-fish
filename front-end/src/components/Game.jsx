@@ -9,6 +9,7 @@ import { useAuth } from "../auth/AuthContext";
 import { getEntryPage } from "../lib/chapter-api.js";
 import { useGameSettings } from "../settings/GameSettingsContext";
 import { getStoryText } from "../content/story/text.js";
+import { storyChapters } from "../content/story/chapters.js";
 
 import deskBackground from "../assets/game/desk-background.png";
 import folderBackground from "../assets/game/folder-background.png";
@@ -100,6 +101,7 @@ export default function Game({ story, nextStory }) {
 
 function GameReader({ story, nextStory, checkingSession, progressEnabled, replay }) {
   const { id: chapterId, title: chapterTitle, path: gamePath, entries: storyEntries } = story;
+  const firstStory = storyChapters[0];
   const { language } = useGameSettings();
   const { page } = useParams();
   const navigate = useNavigate();
@@ -132,7 +134,7 @@ function GameReader({ story, nextStory, checkingSession, progressEnabled, replay
   const furthestPage = chapter.progress?.furthestEntryId == null ? 0 : getEntryPage(storyEntries, chapter.progress.furthestEntryId);
   const unavailableEntry = !replay && progressEnabled && chapter.progress && (savedPage === null || furthestPage === null);
   const lockedPage = !replay && progressEnabled && chapter.progress && !unavailableEntry && pageNumber > furthestPage + 1;
-  const guestLocked = (replay || gamePath !== "/game") && !progressEnabled;
+  const guestLocked = (replay || chapterId !== firstStory.id) && !progressEnabled;
   const updating = chapter.saving || chapter.completing;
   const progressPending = !replay && progressEnabled && (chapter.loading || updating || !!chapter.error || chapter.progress?.entryId !== entry?.id);
 
@@ -164,7 +166,7 @@ function GameReader({ story, nextStory, checkingSession, progressEnabled, replay
                 : "Continue from your saved progress before opening this part of the chapter.")}</p>
               {chapter.error && !chapterLocked && <button type="button" onClick={chapter.retry}>Retry</button>}
               {guestLocked && <Link to="/login" state={{ from: location.pathname + modeSearch }}>Log in</Link>}
-              {chapterLocked && <Link to={replay ? "/play/chapters" : "/game"}>{replay ? "Back to chapter select" : "Open the first chapter"}</Link>}
+              {chapterLocked && <Link to={replay ? "/play/chapters" : firstStory.path}>{replay ? "Back to chapter select" : "Open the first chapter"}</Link>}
               {lockedPage && <button type="button" onClick={resumeProgress}>Resume saved progress</button>}
             </>
           )}

@@ -64,7 +64,7 @@ export default function SaveLoad({ mode: initialMode = "load" }) {
         const result = await loadGame(slotId, { signal: controller.signal });
         if (controller.signal.aborted) return;
         const story = storyChapters.find(({ title }) => title === result.chapterTitle);
-        navigate(`${story?.path ?? "/game"}/${result.page}`, { replace: true });
+        navigate(`${story?.path ?? storyChapters[0].path}/${result.page}`, { replace: true });
       }
     } catch (failure) {
       if (request.current === controller && (!controller.signal.aborted || timedOut)) {

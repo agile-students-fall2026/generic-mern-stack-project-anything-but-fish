@@ -19,9 +19,17 @@ export function createGameHandlers({ baseUrl = "/api", scenario = "demo", delayM
   }
   const apiBase = baseUrl.replace(/\/+$/, "");
   const followUp = {
-    id: "the-quiet-shore",
-    title: "The Quiet Shore",
-    entryIds: [2001, 2002, 2003, 2004, 2005, 2006],
+    id: "the-white-bench",
+    title: "The White Bench",
+    entryIds: [
+      2001, 2041, 2002, 2003, 2042, 2004, 2043, 2005, 2006, 2007,
+      2044, 2008, 2045, 2009, 2046, 2010, 2011, 2047, 2012, 2013,
+      2014, 2048, 2015, 2049, 2016, 2050, 2017, 2018, 2051, 2019,
+      2052, 2020, 2021, 2053, 2022, 2054, 2023, 2024, 2055, 2025,
+      2056, 2026, 2057, 2027, 2058, 2028, 2029, 2059, 2030, 2031,
+      2060, 2032, 2061, 2033, 2034, 2062, 2035, 2063, 2036, 2064,
+      2037, 2038, 2065, 2039, 2040, 2066,
+    ],
     characterUnlocks: [],
   };
   const chapters = [chapterPreview, followUp];
