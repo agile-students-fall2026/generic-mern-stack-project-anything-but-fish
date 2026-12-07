@@ -60,6 +60,51 @@
   color: #ffd693;
 }
 
+.item-acquired__character {
+  position: absolute;
+  inset: 0;
+  color: inherit;
+  pointer-events: auto;
+  text-decoration: none;
+}
+
+.item-acquired__character:focus-visible {
+  outline: 2px solid #ffd693;
+  outline-offset: -1cqw;
+}
+
+.item-acquired__character .item-acquired__icon {
+  left: 12.5%;
+  top: -7%;
+  width: 23%;
+}
+
+.item-acquired__character[data-character="ivan"] .item-acquired__icon {
+  top: -5%;
+}
+
+.item-acquired__character[data-character="ona"] .item-acquired__icon {
+  top: 1%;
+}
+
+.item-acquired:has(.item-acquired__character:focus-visible) {
+  animation-play-state: paused;
+  transform: translateX(0) !important;
+  opacity: 1 !important;
+}
+
+.item-acquired__text--character {
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  font-size: 2.8cqw;
+}
+
+.item-acquired__hint {
+  font-size: 0.8em;
+  color: #ffd693;
+}
+
 @keyframes item-acquired-slide {
   0% {
     transform: translateX(-8%);
@@ -78,22 +123,5 @@
   100% {
     transform: translateX(-110%);
     opacity: 0;
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .item-acquired {
-    animation-name: item-acquired-fade;
-  }
-}
-
-@keyframes item-acquired-fade {
-  0%,
-  100% {
-    opacity: 0;
-  }
-  10%,
-  90% {
-    opacity: 1;
   }
 }

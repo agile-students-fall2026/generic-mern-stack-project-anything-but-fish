@@ -2,7 +2,7 @@ import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link, Navigate, Outlet, useLocation, useMatch, useNavigate, useParams } from "react-router-dom";
 import StoryScene from "./StoryScene.jsx";
 import StoryGuide from "./StoryGuide.jsx";
-import { ItemRewardNotifications, itemAcquiredImages } from "./ItemAcquired.jsx";
+import { CharacterUnlocked, ItemRewardNotifications, itemAcquiredImages } from "./ItemAcquired.jsx";
 import usePreloadedImages from "../hooks/usePreloadedImages.js";
 import useChapterProgress from "../hooks/useChapterProgress.js";
 import { useAuth } from "../auth/AuthContext";
@@ -22,6 +22,8 @@ import badge from "../assets/game/badge.png";
 import portrait from "../assets/game/portrait.png";
 import ivanPortrait from "../assets/game/ivan-portrait.png";
 import onaPortrait from "../assets/game/ona-portrait.png";
+import ivanAvatar from "../assets/characters/ivan-avatar.png";
+import onaAvatar from "../assets/characters/ona-avatar.png";
 import radio from "../assets/game/radio.png";
 import fishingHook from "../assets/game/fishing-hook.png";
 import paperclip from "../assets/game/paperclip.png";
@@ -50,10 +52,13 @@ const speakerPortraits = {
   ona: onaPortrait,
 };
 
+const unlockAvatars = { ivan: ivanAvatar, ona: onaAvatar };
+
 const sharedImages = [...new Set([
   ...backgroundLayers,
   ...foregroundLayers,
   ...Object.values(speakerPortraits),
+  ...Object.values(unlockAvatars),
   clipboardClip, fishingHook, paperclip, portrait, radio,
   homeIcon, inventoryIcon, settingsIcon, storyMask,
   ...itemAcquiredImages,
@@ -119,7 +124,7 @@ function GameReader({ story, nextStory, checkingSession, progressEnabled, replay
   ])], [storyEntries]);
   const preload = usePreloadedImages(gameImages);
   const chapter = useChapterProgress(chapterId, progressEnabled, { readOnly: replay });
-  const [dismissedCompletion, setDismissedCompletion] = useState(null);
+  const rewardNotification = chapter.rewardNotifications[0];
   const [sceneReady, setSceneReady] = useState(false);
   const [displayedScene, setDisplayedScene] = useState(null);
   const [sceneError, setSceneError] = useState(false);
@@ -282,10 +287,13 @@ function GameReader({ story, nextStory, checkingSession, progressEnabled, replay
           </Link>
           <StoryGuide ready={sceneReady && !sceneError && !!storyRoute} replay={replay} canvasRef={canvasRef} />
         </nav>
-        {!replay && chapter.completion?.awardedItems.length > 0 && chapter.completion !== dismissedCompletion && (
-          <ItemRewardNotifications key={chapter.completion.progress.completedAt} rewards={chapter.completion.awardedItems}
-            onComplete={() => setDismissedCompletion(chapter.completion)} />
-        )}
+        {!replay && rewardNotification && (rewardNotification.character ? (
+          <CharacterUnlocked key={rewardNotification.id} characterId={rewardNotification.character.name} name={rewardNotification.character.displayName}
+            avatar={unlockAvatars[rewardNotification.character.name]} onDismiss={chapter.dismissReward} />
+        ) : (
+          <ItemRewardNotifications key={rewardNotification.id} rewards={rewardNotification.items}
+            onComplete={chapter.dismissReward} />
+        ))}
         <aside className="game__progress" aria-label="Chapter progress">
           <p className="game__chapter-title">{chapterTitle}</p>
           <p className="game__page-count">Page {pageNumber} of {storyEntries.length}</p>
@@ -298,16 +306,13 @@ function GameReader({ story, nextStory, checkingSession, progressEnabled, replay
                 {chapter.error.status === 401 && <Link to="/login" state={{ from: location.pathname }}>Log in</Link>}
               </>
             ) : replay ? (
-              <>
-                <p>Replay · progress is not saved.</p>
-                {pageNumber === storyEntries.length && <Link className="game__continue" to="/play/chapters">Back to chapter select</Link>}
-              </>
+              pageNumber === storyEntries.length && <Link className="game__continue" to="/play/chapters">Back to chapter select</Link>
             ) : updating ? <p>{chapter.completing ? "Completing chapter…" : "Saving progress…"}</p>
               : pageNumber === storyEntries.length && (
                 progressEnabled ? chapter.progress?.completedAt ? (
                   <>
                     <p>{chapter.completion?.awardedItems.length ? "Chapter complete. Your reward is in your inventory." : "Chapter completed."}</p>
-                    {nextStory && <Link className="game__continue" to={nextStory.path}>Continue to {nextStory.title}</Link>}
+                    {nextStory && <Link className="game__continue" to={nextStory.path}>Continue to next chapter</Link>}
                   </>
                 ) : <button type="button" disabled={progressPending} onClick={chapter.finish}>Finish chapter</button>
                   : <p><Link to="/login" state={{ from: location.pathname }}>Log in</Link>{" "}to complete the chapter and receive its reward.</p>

@@ -18,6 +18,14 @@ export default function useChapterProgress(chapterId, enabled, { readOnly = fals
   const [completing, setCompleting] = useState(false);
   const [error, setError] = useState(null);
   const [completion, setCompletion] = useState(null);
+  const [rewardNotifications, setRewardNotifications] = useState([]);
+  const nextRewardId = useRef(0);
+  const showRewards = useCallback(({ awardedItems = [], unlockedCharacters = [] }) => {
+    const notifications = unlockedCharacters.map((character) => ({ id: nextRewardId.current++, character }));
+    if (awardedItems.length) notifications.push({ id: nextRewardId.current++, items: awardedItems });
+    if (notifications.length) setRewardNotifications((current) => [...current, ...notifications]);
+  }, []);
+  const dismissReward = useCallback(() => setRewardNotifications((current) => current.slice(1)), []);
   const [readAttempt, setReadAttempt] = useState(0);
   const alive = useRef(false);
   const ready = useRef(false);
@@ -74,6 +82,7 @@ export default function useChapterProgress(chapterId, enabled, { readOnly = fals
           queue.current.shift();
           latest.current = result;
           setProgress(result);
+          showRewards(result);
         } catch (cause) {
           if (!alive.current) return;
           failure.current = { message: cause.message, status: cause.status, action: "write" };
@@ -85,7 +94,7 @@ export default function useChapterProgress(chapterId, enabled, { readOnly = fals
       writing.current = false;
       if (alive.current) setSaving(false);
     }
-  }, [chapterId, readOnly]);
+  }, [chapterId, readOnly, showRewards]);
 
   const recordEntry = useCallback((entryId) => {
     if (!enabled || readOnly || !ready.current || finishing.current) return;
@@ -107,6 +116,7 @@ export default function useChapterProgress(chapterId, enabled, { readOnly = fals
       latest.current = result.progress;
       setProgress(result.progress);
       setCompletion(result);
+      showRewards(result);
     } catch (cause) {
       if (!alive.current) return;
       failure.current = { message: cause.message, status: cause.status, action: "complete" };
@@ -115,7 +125,7 @@ export default function useChapterProgress(chapterId, enabled, { readOnly = fals
       finishing.current = false;
       if (alive.current) setCompleting(false);
     }
-  }, [chapterId, enabled, readOnly]);
+  }, [chapterId, enabled, readOnly, showRewards]);
 
   const retry = useCallback(() => {
     const action = failure.current?.action;
@@ -134,5 +144,5 @@ export default function useChapterProgress(chapterId, enabled, { readOnly = fals
     return latest.current;
   }, []);
 
-  return { progress, loading, saving, completing, error, completion, recordEntry, finish, retry, resume };
+  return { progress, loading, saving, completing, error, completion, rewardNotifications, dismissReward, recordEntry, finish, retry, resume };
 }

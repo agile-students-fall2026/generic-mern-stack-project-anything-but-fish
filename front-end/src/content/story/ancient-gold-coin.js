@@ -16,6 +16,7 @@ import possessionImage from "../../assets/game/scenes/ancient-gold-coin/coin-16-
 import betrayalImage from "../../assets/game/scenes/ancient-gold-coin/coin-17-betrayal.png";
 import bridgeFallImage from "../../assets/game/scenes/ancient-gold-coin/coin-18-bridge-fall.png";
 import fallingCoinImage from "../../assets/game/scenes/ancient-gold-coin/coin-19-falling-coin.png";
+import endingImage from "../../assets/game/scenes/ancient-gold-coin/coin-20-ending.png";
 
 export const chapterId = "ancient-gold-coin";
 export const chapterTitle = "An Ancient Gold Coin";
@@ -43,6 +44,7 @@ export const backgrounds = {
   betrayal: scene(betrayalImage),
   bridgeFall: scene(bridgeFallImage),
   fallingCoin: scene(fallingCoinImage),
+  ending: scene(endingImage, 1760, 2452),
 };
 
 // Camera rectangles use original-image pixels; the reader fits and clamps the viewport.
@@ -400,6 +402,12 @@ export default [
     id: 1047,
     background: backgrounds.fallingCoin,
     camera: { x: 200, y: 2050, width: 2080, height: 1800 },
+    speaker: null,
+    dialogue: "",
+  },
+  {
+    id: 1048,
+    background: backgrounds.ending,
     speaker: null,
     dialogue: "",
   },
