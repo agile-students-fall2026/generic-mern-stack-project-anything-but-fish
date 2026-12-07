@@ -35,7 +35,13 @@ const CHARACTER_PORTRAITS = {
 export default function CharacterChat() {
   const { user, loading } = useAuth();
   const { name } = useParams();
-  return <CharacterConversation key={`${user?.id ?? "guest"}:${name}`} checkingSession={loading} />;
+
+  return (
+    <CharacterConversation
+      key={`${user?.id ?? "guest"}:${name}`}
+      checkingSession={loading}
+    />
+  );
 }
 
 function CharacterConversation({ checkingSession }) {
@@ -55,7 +61,9 @@ function CharacterConversation({ checkingSession }) {
   const sendControllerRef = useRef(null);
   const portraitButtonRef = useRef(null);
   const displayName = CHARACTER_NAMES[name] || name || "Investigator";
-  const portrait = Object.hasOwn(CHARACTER_PORTRAITS, name) ? CHARACTER_PORTRAITS[name] : null;
+  const portrait = Object.hasOwn(CHARACTER_PORTRAITS, name)
+    ? CHARACTER_PORTRAITS[name]
+    : null;
   const waiting = loading || checkingSession;
   const accessDenied = [401, 403, 404].includes(errorStatus);
 
@@ -69,16 +77,21 @@ function CharacterConversation({ checkingSession }) {
     setDraft("");
     setError("");
     setErrorStatus(null);
+    setPanelOpen(false);
     setLoading(true);
 
     getChatHistory(name, { signal: controller.signal })
       .then((history) => {
-        if (active) setMessages(history);
+        if (active) {
+          setMessages(history);
+          setPanelOpen(history.length > 0);
+        }
       })
       .catch((requestError) => {
         if (active && requestError.name !== "AbortError") {
           setError(requestError.message);
           setErrorStatus(requestError.status ?? null);
+          setPanelOpen(true);
         }
       })
       .finally(() => {
@@ -199,7 +212,11 @@ function CharacterConversation({ checkingSession }) {
 
         <button
           ref={portraitButtonRef}
-          className={portrait ? `character-chat__portrait-button character-chat__portrait-button--${name}` : "character-chat__open-conversation"}
+          className={
+            portrait
+              ? `character-chat__portrait-button character-chat__portrait-button--${name}`
+              : "character-chat__open-conversation"
+          }
           type="button"
           aria-label={`Open conversation with ${displayName}`}
           aria-controls="character-conversation"
@@ -273,7 +290,12 @@ function CharacterConversation({ checkingSession }) {
             <p className="character-chat__error" role="alert">
               {error}
               {errorStatus === 401 && (
-                <> <Link to="/login" state={{ from: location.pathname }}>Log in</Link></>
+                <>
+                  {" "}
+                  <Link to="/login" state={{ from: location.pathname }}>
+                    Log in
+                  </Link>
+                </>
               )}
             </p>
           )}
