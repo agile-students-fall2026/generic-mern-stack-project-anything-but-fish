@@ -17,14 +17,13 @@ Anything but Fish began as a [course proposal](https://github.com/liangchuxin/ag
 
 ## Documentation
 
-- [Daily Standup Notes](DAILY-STANDUP-NOTES.md): attendance, progress, next steps, and blockers
 - [UX Design](UX-DESIGN.md): app map, wireframes, and prototype link
 - [Contributing](CONTRIBUTING.md): team norms and development workflow
 - [Story content](front-end/src/content/story/README.md): JSON structure, page templates, and image/text blocks
 
 ## Setup and Testing
 
-Requires Node.js 22.12 or newer. MongoDB is required for accounts and saved game progress. An OpenAI API key is required for NPC replies.
+Requires Node.js 22.12 or newer, a MongoDB Atlas cluster, and an OpenAI API key for NPC replies. MongoDB Atlas stores accounts and player game data through the Express backend and Mongoose.
 
 From the repository root, create the environment files:
 
@@ -34,7 +33,7 @@ cp front-end/.env.example front-end/.env
 node -e "console.log(require('node:crypto').randomBytes(48).toString('hex'))"
 ```
 
-In `back-end/.env`, set `MONGODB_URI`, set `JWT_SECRET` to the generated value, and set `OPENAI_API_KEY`. Configure `MONGODB_URI` and `JWT_SECRET` together to enable login and saved progress. Keep database and API credentials out of `front-end/.env`. Do not commit either `.env` file.
+In `back-end/.env`, set `MONGODB_URI` to the Atlas connection string, set `JWT_SECRET` to the generated value (at least 32 characters), and set `OPENAI_API_KEY`. Give the Atlas database user permission to access the application database and allow the backend's network address in Atlas Network Access. Keep database and API credentials out of `front-end/.env`. Both `.env` files are ignored by Git; never commit them.
 
 Start the API from the repository root:
 
@@ -67,14 +66,9 @@ cd front-end
 npm run build
 ```
 
-MongoDB integration tests require `TEST_MONGODB_URI` pointing to a disposable MongoDB instance. Without it, those tests are skipped. For example, if a dedicated test instance is running on port 27018:
+To run MongoDB integration tests, set `TEST_MONGODB_URI` in the ignored `back-end/.env` to a separate Atlas test deployment, then run `npm test` or `npm run coverage` from `back-end`. The tests use unique temporary database names and delete only their own test databases. Never point this variable at a production deployment. Without it, MongoDB integration tests are skipped; other tests still run. A local MongoDB server is not needed.
 
-```bash
-cd back-end
-TEST_MONGODB_URI=mongodb://127.0.0.1:27018 npm run coverage
-```
-
-Registered players' accounts, chapter progress, character unlocks, and inventory are stored in MongoDB. Guests can chat with Cislo without signing in. Chat message history is currently held in server memory and is cleared when the server restarts.
+Registered players' accounts, chapter progress, character unlocks, inventory, settings, save slots, and NPC chat history are stored in MongoDB. Guests can chat with Cislo without signing in; their signed guest cookie identifies their conversation. Guest conversations expire after seven days, while account conversations retain their most recent twelve messages across sessions.
 
 ## Sprint 1 Plans
 
@@ -179,3 +173,34 @@ Connect the frontend to a persistent game backend, introduce AI-powered NPC conv
 - Invalid submissions and duplicate requests do not duplicate rewards, consume items twice, or unlock unavailable content; AI failures offer a usable retry state.
 - Representative before/after measurements document the effect of backend optimizations, with regression checks for game outcomes.
 - Backend tests pass with the existing coverage checks, the frontend production build succeeds, and setup/API documentation includes database seeding and AI configuration.
+
+## Sprint 3 Plans
+
+### Sprint Goal
+
+Persist NPC conversations and remaining player-controlled game state in MongoDB Atlas so that a player can resume a conversation and restore settings or a saved chapter after returning to the game. Issue [#92](https://github.com/agile-students-fall2026/generic-mern-stack-project-anything-but-fish/issues/92) tracks the chat-memory work. The other items below are proposed Sprint 3 priorities for completing the same persistence flow.
+
+### Technology Stack
+
+| Component | Technology | Purpose |
+|---|---|---|
+| Backend | Express + Mongoose | Validate requests and read/write player state in Atlas |
+| Authentication | JWT session cookies + signed guest cookies | Separate account data from guest chat data |
+| AI Chat | OpenAI API on the backend | Generate in-character replies using allowed story facts |
+| Frontend | React + Fetch | Load real chat, settings, and saves through the API |
+| Testing | Mocha + Chai + Supertest + c8 + Atlas test deployment | Check access, persistence, and regressions |
+
+### Main Tasks
+
+- Store chat history by account or signed guest identifier and character. Restore it after a page refresh or backend restart, keep histories separate, and bound the number of retained messages.
+- Keep character unlock checks and story fact filtering on the backend so NPC replies do not reveal events a player has not unlocked.
+- Store settings and save slots with the player profile in Atlas. Validate incoming values and save positions before writing them; load only the requesting player's data.
+- Route normal frontend save requests to Express while retaining mock responses for the standalone demo. Show useful errors when storage or the AI service is unavailable.
+- Add tests for guest and account isolation, conversation continuity, save and settings validation, and data persistence. Run integration tests against a separate Atlas test deployment; keep credentials in ignored `.env` files.
+
+### Acceptance Criteria
+
+- A guest can return to the same Cislo conversation with the same signed cookie; another guest cannot read it. A signed-in player can resume their own conversation after restarting the backend.
+- Locked characters and unrevealed story facts remain inaccessible through direct API requests.
+- A signed-in player's settings and save slots survive refreshes and sign-in sessions; invalid save positions and settings are rejected without changing stored data.
+- Backend tests pass with the Atlas test connection, the frontend builds, and no test instructions require a local MongoDB server.

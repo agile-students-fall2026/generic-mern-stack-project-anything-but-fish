@@ -33,7 +33,7 @@ async function ensurePlayerProfile(models, userId) {
   }
 }
 
-const fields = ["characterProgress", "storyUnlocks", "inventory", "chapterProgress", "rewardClaims"];
+const fields = ["characterProgress", "storyUnlocks", "inventory", "chapterProgress", "rewardClaims", "saveSlots"];
 
 // All game-state writers use the same revision check. A completion and its
 // rewards are committed together; a concurrent request retries against fresh data.
