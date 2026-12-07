@@ -4,6 +4,7 @@ const mongoose = require("mongoose");
 const { characters } = require("../characters/profiles");
 const { inventoryCapacity, itemCatalog } = require("./data/items");
 const { chapters } = require("./data/chapters");
+const { defaultSettings, languages } = require("./data/settings");
 
 function createModels(connection) {
   const { Schema } = mongoose;
@@ -54,12 +55,50 @@ function createModels(connection) {
     claimedAt: { type: Date, required: true },
   }, { _id: false });
 
+  const settingsSchema = new Schema({
+    soundVolume: { type: Number, required: true, min: 0, max: 100, validate: Number.isInteger },
+    ambientVolume: { type: Number, required: true, min: 0, max: 100, validate: Number.isInteger },
+    language: { type: String, required: true, enum: languages.map(({ value }) => value) },
+  }, { _id: false });
+
+  const saveSlotSchema = new Schema({
+    id: { type: String, required: true, enum: ["slot-1", "slot-2", "slot-3"] },
+    chapterId: { type: String, required: true, enum: chapters.map((chapter) => chapter.id) },
+    entryId: { type: Number, required: true, validate: Number.isSafeInteger },
+    savedAt: { type: Date, required: true },
+  }, { _id: false });
+
+  const chatMessageSchema = new Schema({
+    role: { type: String, required: true, enum: ["user", "assistant"] },
+    content: { type: String, required: true, maxlength: 8000 },
+  }, { _id: false });
+
+  const chatConversationSchema = new Schema({
+    ownerKey: { type: String, required: true, match: /^(?:user:[a-f0-9]{24}|guest:[a-f0-9]{64})$/ },
+    characterId: { type: String, required: true, enum: Object.keys(characters) },
+    messages: { type: [chatMessageSchema], default: [], validate: (messages) => messages.length <= 12 },
+    revision: { type: Number, required: true, default: 0, min: 0, validate: Number.isSafeInteger },
+    expiresAt: { type: Date },
+  }, { timestamps: true, versionKey: false });
+  chatConversationSchema.index({ ownerKey: 1, characterId: 1 }, { unique: true });
+  chatConversationSchema.index({ expiresAt: 1 }, { expireAfterSeconds: 0 });
+
   const playerProfileSchema = new Schema({
     userId: { type: Schema.Types.ObjectId, ref: "User", required: true, unique: true },
     characterProgress: { type: [characterProgressSchema], default: [] },
     storyUnlocks: { type: [storyUnlockSchema], default: [] },
     chapterProgress: { type: [chapterProgressSchema], default: [] },
     rewardClaims: { type: [rewardClaimSchema], default: [] },
+    settings: { type: settingsSchema, default: () => ({ ...defaultSettings }) },
+    saveSlots: {
+      type: [saveSlotSchema],
+      default: [],
+      validate: {
+        validator: (slots) => slots.length <= 3
+          && new Set(slots.map((slot) => slot.id)).size === slots.length,
+        message: "Save slots must be unique and no more than three.",
+      },
+    },
     gameRevision: { type: Number, default: 0, min: 0, validate: Number.isSafeInteger },
     inventory: {
       type: [inventoryItemSchema],
@@ -77,6 +116,7 @@ function createModels(connection) {
     Session: connection.model("Session", sessionSchema, "sessions"),
     PasswordResetToken: connection.model("PasswordResetToken", resetSchema, "passwordResetTokens"),
     PlayerProfile: connection.model("PlayerProfile", playerProfileSchema, "playerProfiles"),
+    ChatConversation: connection.model("ChatConversation", chatConversationSchema, "chatConversations"),
   };
 }
 

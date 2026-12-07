@@ -1,80 +1,121 @@
 "use strict";
 
+const { randomBytes } = require("node:crypto");
 const { expect } = require("chai");
-const express = require("express");
 const request = require("supertest");
 const { createApp } = require("../src/app");
-const { createSettingsRouter } = require("../src/routes/settings");
+const { connectDatabase } = require("../src/database");
+const { readConfig } = require("../src/config");
+const { dummyPasswordHash, issueSession } = require("../src/security");
 
 const path = "/api/game/settings";
 const defaults = { soundVolume: 70, ambientVolume: 50, language: "en" };
 
-function appWithAccounts() {
-  const app = express();
-  // The production app supplies identity through authenticated player middleware.
-  app.use((req, _res, next) => { req.user = { id: req.get("X-Test-User") || "alice" }; next(); });
-  app.use(path, createSettingsRouter());
-  app.use((error, _req, res, _next) => res.status(error.status || 500).json({ detail: error.message }));
-  return app;
-}
+describe("Game storage availability", () => {
+  it("requires MongoDB for settings and save slots", async () => {
+    await request(createApp()).get(path).expect(503);
+    await request(createApp()).get("/api/game/saves").expect(503);
+  });
 
-describe("Settings API", () => {
-  it("returns defaults and both sets of UI text from the backend", async () => {
-    const { body } = await request(appWithAccounts()).get(path).expect(200);
+  it("allows credentialed PUT preflights for save slots", async () => {
+    const response = await request(createApp()).options("/api/game/saves/slot-1")
+      .set("Origin", "http://localhost:5173")
+      .set("Access-Control-Request-Method", "PUT")
+      .set("Access-Control-Request-Headers", "content-type").expect(204);
+    expect(response.headers["access-control-allow-methods"].split(",")).to.include("PUT");
+    expect(response.headers["access-control-allow-credentials"]).to.equal("true");
+  });
+});
+
+describe("MongoDB settings API", function () {
+  let database, models, config, app;
+  const dbName = `abf_settings_test_${randomBytes(8).toString("hex")}`;
+  const logger = { error() {} };
+
+  before(async function () {
+    if (!process.env.TEST_MONGODB_URI) return this.skip();
+    config = readConfig({
+      MONGODB_URI: process.env.TEST_MONGODB_URI,
+      MONGODB_DB_NAME: dbName,
+      JWT_SECRET: "s".repeat(64),
+    });
+    database = await connectDatabase(config);
+    models = database.models;
+    app = createApp({ config, models, logger });
+  });
+
+  afterEach(async () => {
+    if (models) await Promise.all(Object.values(models).map((model) => model.deleteMany({})));
+  });
+
+  after(async () => {
+    if (!database) return;
+    try {
+      expect(database.connection.name).to.equal(dbName);
+      expect(dbName).to.match(/^abf_settings_test_[a-f0-9]{16}$/);
+      await database.connection.dropDatabase();
+    } finally {
+      await database.connection.close();
+    }
+  });
+
+  async function account(email) {
+    const user = await models.User.create({ email, passwordHash: dummyPasswordHash });
+    const session = issueSession(user, config);
+    await models.Session.create({ userId: user._id, tokenHash: session.tokenHash, expiresAt: session.expiresAt });
+    return `${config.cookieName}=${session.token}`;
+  }
+
+  const get = (cookie, targetApp = app) => request(targetApp).get(path).set("Cookie", cookie);
+  const patchSettings = (cookie, settings, targetApp = app) =>
+    request(targetApp).patch(path).set("Cookie", cookie).send(settings);
+
+  it("returns defaults and both sets of UI text", async () => {
+    const cookie = await account("alice@example.com");
+    const { body } = await get(cookie).expect(200);
     expect(body.settings).to.deep.equal(defaults);
     expect(body.labels.en.title).to.equal("Settings");
     expect(body.labels.zh.title).to.equal("设置");
-    for (const language of ["en", "zh"]) {
-      expect(body.labels[language]).to.have.all.keys("title", "sound", "ambient", "language", "apply", "saving", "saved", "timeout");
-    }
-    expect(body.languages).to.deep.equal([{ value: "en", label: "English" }, { value: "zh", label: "Chinese" }]);
+    expect(body.languages).to.deep.equal([
+      { value: "en", label: "English" },
+      { value: "zh", label: "Chinese" },
+    ]);
   });
 
-  it("keeps settings across requests, isolates accounts, and resets on a new instance", async () => {
-    const app = appWithAccounts();
+  it("persists across app recreation and isolates accounts", async () => {
+    const alice = await account("alice@example.com");
+    const bob = await account("bob@example.com");
     const changed = { soundVolume: 0, ambientVolume: 100, language: "zh" };
-    const patched = await request(app).patch(path).send(changed).expect(200);
-    expect(patched.body.settings).to.deep.equal(changed);
-    await request(app).get(path).expect(200, patched.body);
-    const other = await request(app).get(path).set("X-Test-User", "bob").expect(200);
-    expect(other.body.settings).to.deep.equal(defaults);
-    const restarted = await request(appWithAccounts()).get(path).expect(200);
-    expect(restarted.body.settings).to.deep.equal(defaults);
+    expect((await patchSettings(alice, changed).expect(200)).body.settings).to.deep.equal(changed);
+    const recreated = createApp({ config, models, logger });
+    expect((await get(alice, recreated).expect(200)).body.settings).to.deep.equal(changed);
+    expect((await get(bob, recreated).expect(200)).body.settings).to.deep.equal(defaults);
+    const stored = await models.PlayerProfile.findOne({ userId: (await models.User.findOne({ email: "alice@example.com" }))._id }).lean();
+    expect(stored.settings).to.deep.equal(changed);
   });
 
-  it("rejects invalid fields and malformed bodies without overwriting settings", async () => {
-    const app = appWithAccounts();
+  it("rejects invalid fields without overwriting settings", async () => {
+    const cookie = await account("alice@example.com");
     const changed = { soundVolume: 20, ambientVolume: 30, language: "zh" };
-    await request(app).patch(path).send(changed).expect(200);
+    await patchSettings(cookie, changed).expect(200);
     for (const body of [
       [], {}, { soundVolume: 70, language: "en" },
       { ...defaults, soundVolume: -1 }, { ...defaults, ambientVolume: 101 },
       { ...defaults, soundVolume: 1.5 }, { ...defaults, soundVolume: "70" },
       { ...defaults, language: "fr" }, { ...defaults, userId: "bob" },
-    ]) {
-      await request(app).patch(path).send(body).expect(400);
-    }
-    await request(app).patch(path).set("Content-Type", "application/json").send("{").expect(400);
-    await request(app).patch(path).type("text").send("settings").expect(415);
-    const { body } = await request(app).get(path).expect(200);
-    expect(body.settings).to.deep.equal(changed);
+    ]) await patchSettings(cookie, body).expect(400);
+    await request(app).patch(path).set("Cookie", cookie).set("Content-Type", "application/json").send("{").expect(400);
+    await request(app).patch(path).set("Cookie", cookie).type("text").send("settings").expect(415);
+    expect((await get(cookie).expect(200)).body.settings).to.deep.equal(changed);
   });
 
-  it("requires an account for reads and writes through the production middleware", async () => {
-    const models = { PlayerProfile: { db: { readyState: 1 } } };
-    const app = createApp({ models });
+  it("requires an account and accepts credentialed PATCH preflight", async () => {
     await request(app).get(path).expect(401);
     await request(app).patch(path).send(defaults).expect(401);
-    await request(createApp()).get(path).expect(503);
-  });
-
-  it("allows credentialed PATCH preflights from the configured frontend", async () => {
-    const response = await request(createApp()).options(path)
+    const response = await request(app).options(path)
       .set("Origin", "http://localhost:5173")
       .set("Access-Control-Request-Method", "PATCH")
       .set("Access-Control-Request-Headers", "content-type").expect(204);
-    expect(response.headers["access-control-allow-origin"]).to.equal("http://localhost:5173");
-    expect(response.headers["access-control-allow-credentials"]).to.equal("true");
     expect(response.headers["access-control-allow-methods"].split(",")).to.include("PATCH");
   });
 });

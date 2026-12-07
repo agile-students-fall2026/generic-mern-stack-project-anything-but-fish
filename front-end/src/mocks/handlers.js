@@ -49,8 +49,7 @@ export function createGameHandlers({ baseUrl = "/api", scenario = "demo", delayM
     })) },
   ] });
 
-  // Only the standalone demo intercepts implemented account-progress APIs.
-  // Auth and NPC chat always retain their real network behavior.
+  // Preview requests are intercepted only in the standalone demo.
   return [
     ...(mockProgress ? [
       http.get(`${apiBase}/game/plots`, respond(plots)),
@@ -97,25 +96,25 @@ export function createGameHandlers({ baseUrl = "/api", scenario = "demo", delayM
           awardedItems: alreadyCompleted ? [] : [{ itemId: "ancient-coin", count: 1 }],
         };
       })),
+      http.get(`${apiBase}/game/saves`, respond(() => ({ slots }))),
+      http.put(`${apiBase}/game/saves/:id`, respond(async ({ request, params }) => {
+        const slot = slots.find((entry) => entry.id === params.id);
+        if (!slot) return fail("Save slot not found.", 404);
+        const data = await request.json().catch(() => null);
+        if (!exactFields(data, ["chapterTitle", "page"])
+          || typeof data.chapterTitle !== "string" || !data.chapterTitle.trim()
+          || !Number.isSafeInteger(data.page) || data.page < 1) {
+          return fail("Provide a chapter title and a positive integer page.", 400);
+        }
+        slot.save = { chapterTitle: data.chapterTitle.trim(), page: data.page, savedAt: new Date().toISOString() };
+        return { slots };
+      })),
+      http.post(`${apiBase}/game/saves/:id/load`, respond(({ params }) => {
+        const slot = slots.find((entry) => entry.id === params.id);
+        if (!slot) return fail("Save slot not found.", 404);
+        if (!slot.save) return fail("This save slot is empty.", 409);
+        return { page: slot.save.page, chapterTitle: slot.save.chapterTitle };
+      })),
     ] : []),
-    http.get(`${apiBase}/game/saves`, respond(() => ({ slots }))),
-    http.put(`${apiBase}/game/saves/:id`, respond(async ({ request, params }) => {
-      const slot = slots.find((entry) => entry.id === params.id);
-      if (!slot) return fail("Save slot not found.", 404);
-      const data = await request.json().catch(() => null);
-      if (!exactFields(data, ["chapterTitle", "page"])
-        || typeof data.chapterTitle !== "string" || !data.chapterTitle.trim()
-        || !Number.isSafeInteger(data.page) || data.page < 1) {
-        return fail("Provide a chapter title and a positive integer page.", 400);
-      }
-      slot.save = { chapterTitle: data.chapterTitle.trim(), page: data.page, savedAt: new Date().toISOString() };
-      return { slots };
-    })),
-    http.post(`${apiBase}/game/saves/:id/load`, respond(({ params }) => {
-      const slot = slots.find((entry) => entry.id === params.id);
-      if (!slot) return fail("Save slot not found.", 404);
-      if (!slot.save) return fail("This save slot is empty.", 409);
-      return { page: slot.save.page, chapterTitle: slot.save.chapterTitle };
-    })),
   ];
 }
