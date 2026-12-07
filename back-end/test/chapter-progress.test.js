@@ -207,6 +207,31 @@ describe("MongoDB chapter progress and rewards", function () {
     expect((await stored(user)).storyUnlocks.map((entry) => entry.factId)).to.have.members(chapter.factIds);
   });
 
+  it("unlocks the second chapter only after the first is completed and tracks it separately", async () => {
+    const { user, cookie } = await player();
+    const followUp = getChapter("the-quiet-shore");
+    const followUpPath = `/api/game/chapters/${followUp.id}`;
+    const firstEntry = followUp.entryIds[0];
+    await seedFinalEntry(user);
+    await get(cookie, `${followUpPath}/progress`).expect(403);
+    await post(cookie, `${followUpPath}/progress`, { entryId: firstEntry }).expect(403);
+    await post(cookie, `${followUpPath}/complete`).expect(403);
+
+    await post(cookie, completePath).expect(200);
+    await get(cookie, `${followUpPath}/progress`).expect(200, { ...emptyProgress, chapterId: followUp.id });
+    await post(cookie, `${followUpPath}/complete`).expect(409);
+    for (const entryId of followUp.entryIds) {
+      await post(cookie, `${followUpPath}/progress`, { entryId }).expect(200);
+    }
+    const { body } = await post(cookie, `${followUpPath}/complete`).expect(200);
+    expect(body.progress.completedAt).to.be.a("string");
+    expect(body.awardedItems).to.deep.equal([]);
+    const plots = await get(cookie, "/api/game/plots").expect(200);
+    expect(plots.body.categories.find((entry) => entry.id === "chapters").entries.map((entry) => entry.id))
+      .to.deep.equal([chapterId, followUp.id]);
+    expect((await stored(user)).inventory.map(({ itemId }) => itemId)).to.deep.equal(["ancient-coin"]);
+  });
+
   it("deduplicates concurrent completion and claim retries without affecting another account", async () => {
     const first = await player("first@example.com");
     const second = await player("second@example.com");

@@ -358,3 +358,10 @@
   color: #c3aa50;
   font: 14px / 1.4 "Chakra Petch", sans-serif;
 }
+
+.plots__replay {
+  display: inline-block;
+  margin-bottom: 16px;
+  color: #f1d986;
+  text-underline-offset: 3px;
+}

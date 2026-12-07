@@ -7,7 +7,7 @@ import objects from "../assets/plots/objects.png";
 import backIcon from "../assets/game/home-icon.png";
 import { useGameData } from "../hooks/useGameData";
 import { useAuth } from "../auth/AuthContext";
-import storyEntries, { chapterId } from "../content/story/ancient-gold-coin.js";
+import { storyChapters } from "../content/story/chapters.js";
 import GameDataStatus from "./GameDataStatus";
 import "./Plots.css";
 
@@ -53,6 +53,7 @@ function PlotsContents() {
   const plotCategories = data?.categories ?? [];
   const category = plotCategories.find((item) => item.id === categoryId);
   const entry = category?.entries.find((item) => item.id === entryId);
+  const story = categoryId === "chapters" && storyChapters.find((chapter) => chapter.id === entryId);
   const dialogRef = useRef(null);
   const closeRef = useRef(null);
   const detailHeadingRef = useRef(null);
@@ -165,8 +166,9 @@ function PlotsContents() {
                   <div className="plots__detail-copy">
                     <p className="plots__detail-category">{category.title}</p>
                     <h1 id="plots-detail-title" ref={detailHeadingRef} tabIndex={-1}>{entry.title}</h1>
-                    {category.id === "chapters" && entry.id === chapterId
-                      ? storyEntries.filter((line) => line.dialogue.trim()).map((line) => <p key={line.id}>{line.dialogue}</p>)
+                    {story && <Link className="plots__replay" to={`${story.path}/1`}>Read chapter again</Link>}
+                    {story
+                      ? story.entries.filter((line) => line.dialogue.trim()).map((line) => <p key={line.id}>{line.dialogue}</p>)
                       : entry.description.map((paragraph, index) => <p key={index}>{paragraph}</p>)}
                   </div>
                 </section>

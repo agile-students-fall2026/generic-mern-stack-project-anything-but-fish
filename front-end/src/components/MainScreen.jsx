@@ -4,7 +4,7 @@ import { useNavigate } from "react-router-dom";
 import MainMenuLayout from "./MainMenuLayout";
 
 const menuItems = [
-  { label: "Start Game", path: "/game" },
+  { label: "Read Story", path: "/game" },
   { label: "Chat with NPCs", path: "/chat" },
   { label: "Collections", path: "/collections" },
   { label: "Plots", path: "/plots" },
