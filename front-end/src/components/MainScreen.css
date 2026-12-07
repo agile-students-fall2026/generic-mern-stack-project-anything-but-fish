@@ -6,7 +6,11 @@
   height: 100vh;
   height: 100svh;
   overflow: clip;
+}
+
+.main-screen--background {
   background: #000;
+  pointer-events: none;
 }
 
 .main-screen__canvas {
@@ -23,16 +27,23 @@
 .main-screen__artwork {
   position: absolute;
   inset: 0;
+  overflow: clip;
   pointer-events: none;
   user-select: none;
 }
 
+.main-screen__scene,
 .main-screen__layer {
   position: absolute;
   inset: 0;
   display: block;
   width: 100%;
   height: 100%;
+}
+
+.main-screen__scene {
+  transform-origin: 0 0;
+  transition: transform 1.2s cubic-bezier(0.22, 0.61, 0.36, 1);
 }
 
 .main-screen__white-light {
@@ -71,6 +82,11 @@
   scrollbar-width: thin;
 }
 
+.main-screen--game-menu .main-screen__menu {
+  bottom: max(calc(111 / 3808 * 100%), calc((100% - 100svh) / 2 + var(--main-screen-footer-bottom) + 40px));
+  max-height: calc(100svh - var(--main-screen-footer-bottom) - 56px);
+}
+
 .main-screen__button {
   flex: none;
   display: grid;
@@ -105,6 +121,90 @@
   outline-offset: -5px;
 }
 
+.main-screen__button:disabled {
+  opacity: 0.55;
+  filter: none;
+  cursor: default;
+}
+
+.main-screen__heading {
+  position: relative;
+  flex: none;
+  margin: 0 0 1.5cqw;
+  padding: 0 6cqw 3.5cqw;
+  color: #d0d7d2;
+  text-shadow: 0 1px 3px #000;
+  font: 600 5cqw / 1.2 "Chakra Petch", sans-serif;
+}
+
+.main-screen__heading::after {
+  content: "";
+  position: absolute;
+  left: 6cqw;
+  right: 6cqw;
+  bottom: 0;
+  height: max(2px, 0.8cqw);
+  background: currentColor;
+  clip-path: polygon(0 0, 100% 50%, 0 100%);
+}
+
+.main-screen__status {
+  color: #d0d7d2;
+  font: 600 14px / 1.4 "Chakra Petch", sans-serif;
+}
+
+.main-screen__status a {
+  color: inherit;
+}
+
+.main-screen--chapters .main-screen__menu {
+  left: auto;
+  right: 7%;
+  width: 60%;
+  height: 38%;
+  aspect-ratio: auto;
+  gap: 4cqw;
+  text-align: left;
+}
+
+.main-screen--chapters .main-screen__heading {
+  padding: 0 0 4cqw;
+}
+
+.main-screen--chapters .main-screen__heading::after {
+  left: 0;
+  right: auto;
+  width: 65%;
+}
+
+.main-screen--chapters .main-screen__button {
+  display: block;
+  aspect-ratio: auto;
+  min-height: 44px;
+  padding: 2.5cqw 0;
+  background: none;
+  color: #d0d7d2;
+  text-align: left;
+  text-shadow: 0 2px 4px #000;
+  font-size: 5.3cqw;
+  line-height: 1.4;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  text-underline-offset: 0.3em;
+}
+
+.main-screen--chapters .main-screen__button:hover:not(:disabled),
+.main-screen--chapters .main-screen__button:focus-visible {
+  color: #fff;
+  filter: none;
+  text-decoration: underline;
+}
+
+.main-screen--chapters .main-screen__button:active:not(:disabled) {
+  color: #ffd693;
+  filter: none;
+}
+
 .main-screen--with-footer .main-screen__canvas {
   --main-screen-footer-size: max(12px, calc(50 / 1760 * 100cqw));
   --main-screen-footer-bottom: max(6px, env(safe-area-inset-bottom));
@@ -136,6 +236,12 @@
 .main-screen__footer a:focus-visible {
   outline: 2px solid #d0d7d2;
   outline-offset: 3px;
+}
+
+.main-screen--game-menu .main-screen__footer a {
+  display: inline-block;
+  padding: 4px 12px;
+  font-size: clamp(16px, 4.2cqw, 20px);
 }
 
 .main-screen__account {
