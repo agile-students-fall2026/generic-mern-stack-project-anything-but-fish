@@ -13,6 +13,7 @@ const icons = new Set([
   // "key", "notebook", "tape", "photograph",
 ]);
 const validators = {
+  onboarding: (data) => typeof data?.storyGuideSeen === "boolean" && typeof data.mainMenuGuideSeen === "boolean",
   plots: (data) => list(data?.categories, (category) => id(category?.id) && text(category.title)
     && list(category.entries, (entry) => id(entry?.id) && text(entry.title)
       && Number.isSafeInteger(entry.total) && entry.total >= 0
@@ -71,7 +72,7 @@ async function requestGame(path, validate, { signal, method = "GET", body, actio
 }
 
 export function gameRequest(resource, options = {}) {
-  const validate = validators[resource];
+  const validate = validators[resource === "settings/defaults" ? "settings" : resource];
   if (!validate) return Promise.reject(new Error("Unknown game resource."));
   return requestGame(resource, validate, options);
 }
@@ -96,5 +97,12 @@ export async function loadGame(slotId, { signal } = {}) {
 export async function updateSettings(payload, { signal } = {}) {
   return requestGame("settings", validators.settings, {
     signal, method: "PATCH", body: payload, action: "update your settings",
+  });
+}
+
+export function completeGuide(seenKey, { signal } = {}) {
+  if (!["storyGuideSeen", "mainMenuGuideSeen"].includes(seenKey)) return Promise.reject(new Error("Unknown guide."));
+  return requestGame("onboarding", (data) => validators.onboarding(data) && data[seenKey] === true, {
+    signal, method: "PATCH", body: { [seenKey]: true }, action: "save your guide preference",
   });
 }

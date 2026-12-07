@@ -8,6 +8,8 @@ const { defaultSettings, languages } = require("./data/settings");
 
 function createModels(connection) {
   const { Schema } = mongoose;
+  // Retired placeholder records remain valid without counting as new story progress.
+  const storedChapterIds = [...chapters.map((chapter) => chapter.id), "the-quiet-shore"];
   const userSchema = new Schema({
     email: { type: String, required: true, lowercase: true, trim: true, maxlength: 254, unique: true },
     passwordHash: { type: String, required: true, select: false },
@@ -44,7 +46,7 @@ function createModels(connection) {
   }, { _id: false });
 
   const chapterProgressSchema = new Schema({
-    chapterId: { type: String, required: true, enum: chapters.map((chapter) => chapter.id) },
+    chapterId: { type: String, required: true, enum: storedChapterIds },
     lastEntryId: { type: Number, required: true, validate: Number.isSafeInteger },
     furthestEntryId: { type: Number, required: true, validate: Number.isSafeInteger },
     completedAt: { type: Date, default: null },
@@ -63,7 +65,7 @@ function createModels(connection) {
 
   const saveSlotSchema = new Schema({
     id: { type: String, required: true, enum: ["slot-1", "slot-2", "slot-3"] },
-    chapterId: { type: String, required: true, enum: chapters.map((chapter) => chapter.id) },
+    chapterId: { type: String, required: true, enum: storedChapterIds },
     entryId: { type: Number, required: true, validate: Number.isSafeInteger },
     savedAt: { type: Date, required: true },
   }, { _id: false });
@@ -90,6 +92,8 @@ function createModels(connection) {
     chapterProgress: { type: [chapterProgressSchema], default: [] },
     rewardClaims: { type: [rewardClaimSchema], default: [] },
     settings: { type: settingsSchema, default: () => ({ ...defaultSettings }) },
+    storyGuideSeen: { type: Boolean, default: false },
+    mainMenuGuideSeen: { type: Boolean, default: false },
     saveSlots: {
       type: [saveSlotSchema],
       default: [],

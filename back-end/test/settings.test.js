@@ -12,6 +12,17 @@ const path = "/api/game/settings";
 const defaults = { soundVolume: 70, ambientVolume: 50, language: "en" };
 
 describe("Game storage availability", () => {
+  it("serves guest defaults while protecting account settings", async () => {
+    const { body } = await request(createApp()).get(`${path}/defaults`).expect(200);
+    expect(body.settings).to.deep.equal(defaults);
+    expect(body.labels.en.title).to.equal("Settings");
+    expect(body.languages.map(({ value }) => value)).to.deep.equal(["en", "zh"]);
+    const app = createApp({ models: { PlayerProfile: { db: { readyState: 1 } } } });
+    await request(app).get(`${path}/defaults`).expect(200);
+    await request(app).get(path).expect(401);
+    await request(app).patch(path).send(defaults).expect(401);
+  });
+
   it("requires MongoDB for settings and save slots", async () => {
     await request(createApp()).get(path).expect(503);
     await request(createApp()).get("/api/game/saves").expect(503);

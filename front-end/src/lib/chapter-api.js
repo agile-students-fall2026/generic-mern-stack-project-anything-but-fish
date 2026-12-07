@@ -1,5 +1,10 @@
 const baseUrl = (import.meta.env?.VITE_API_BASE_URL || "/api").replace(/\/+$/, "");
 const validId = (value) => Number.isSafeInteger(value) && value > 0;
+const validRewards = (items) => Array.isArray(items)
+  && items.every((item) => typeof item?.itemId === "string" && item.itemId.trim() && validId(item.count));
+const validCharacters = (characters) => Array.isArray(characters)
+  && characters.every((character) => typeof character?.name === "string" && character.name.trim()
+    && typeof character.displayName === "string" && character.displayName.trim());
 const validProgress = (value, chapterId) => value?.chapterId === chapterId
   && (value.entryId === null || validId(value.entryId))
   && (value.furthestEntryId === null || validId(value.furthestEntryId))
@@ -44,8 +49,9 @@ async function requestChapter(chapterId, action, options) {
   const data = await request(`${chapterPath(chapterId)}/${action}`, options);
   const progress = action === "complete" ? data?.progress : data;
   if (!validProgress(progress, chapterId)
-    || (action === "complete" && (typeof data.alreadyCompleted !== "boolean" || !Array.isArray(data.awardedItems)
-      || !data.awardedItems.every((item) => typeof item?.itemId === "string" && validId(item.count))))) {
+    || (data.awardedItems !== undefined && !validRewards(data.awardedItems))
+    || (data.unlockedCharacters !== undefined && !validCharacters(data.unlockedCharacters))
+    || (action === "complete" && (typeof data.alreadyCompleted !== "boolean" || !validRewards(data.awardedItems)))) {
     throw new Error("The server returned invalid chapter progress. Please try again.");
   }
   return data;

@@ -15,7 +15,9 @@ const unlocksRouter = require("./routes/unlocks");
 const plotsRouter = require("./routes/plots");
 const chatRouter = require("./routes/chat");
 const savesRouter = require("./routes/saves");
+const onboardingRouter = require("./routes/onboarding");
 const { createSettingsRouter } = require("./routes/settings");
+const { defaultSettings, labels, languages } = require("./data/settings");
 const { ensurePlayerProfile } = require("./services/playerProfiles");
 
 const GUEST_COOKIE_NAME = "abf_chat_guest";
@@ -132,8 +134,12 @@ function createApp({ config = readConfig({}, { requireDatabase: false }), models
   app.use("/api/game/unlocks", requirePlayerProfile, unlocksRouter);
   app.use("/api/game/inventory", readPlayerProfile, inventoryRouter);
   app.use("/api/game/chat", resolveChatPlayer, chatRouter);
+  app.get("/api/game/settings/defaults", (_req, res) => {
+    res.json({ settings: defaultSettings, labels, languages });
+  });
   app.use("/api/game/settings", requirePlayerProfile, createSettingsRouter());
   app.use("/api/game/saves", requirePlayerProfile, savesRouter);
+  app.use("/api/game/onboarding", requirePlayerProfile, onboardingRouter);
 
   app.use((_req, res) => res.status(404).json({ detail: "Not found" }));
   app.use((error, _req, res, _next) => {

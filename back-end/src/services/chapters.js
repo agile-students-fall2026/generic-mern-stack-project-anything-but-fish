@@ -72,6 +72,7 @@ function chapterMenuFor(profile) {
 }
 
 function applyChapterUnlocks(profile, chapter, reachedIndex, complete = false) {
+  const previousCharacterIds = new Set((profile.characterProgress || []).map((entry) => entry.characterId));
   const characterIds = chapter.characterUnlocks
     .filter((event) => {
       const index = chapter.entryIds.indexOf(event.entryId);
@@ -86,12 +87,29 @@ function applyChapterUnlocks(profile, chapter, reachedIndex, complete = false) {
     return index >= 0 && index <= reachedIndex;
   });
   applyProfileUnlocks(profile, { characterIds, factIds });
+  return listUnlockedCharacters(profile)
+    .filter(({ name }) => !previousCharacterIds.has(name))
+    .map(({ name, displayName }) => ({ name, displayName }));
+}
+
+function applyEntryRewards(profile, chapter, reachedIndex) {
+  const events = (chapter.itemRewards || []).map((event) => {
+    const index = chapter.entryIds.indexOf(event.entryId);
+    const rewardId = event.rewardId ?? `entry-${chapter.id}-${event.entryId}-${event.itemId}`;
+    if (index < 0 || typeof rewardId !== "string" || !rewardId.trim() || rewardId.length > 120) {
+      throw new Error("Invalid story item reward configuration.");
+    }
+    return { ...event, index, rewardId };
+  });
+  return events.filter(({ index }) => index <= reachedIndex)
+    .sort((a, b) => a.index - b.index)
+    .flatMap(({ rewardId, itemId, count = 1 }) => applyItemReward(profile, rewardId, [{ itemId, count }]));
 }
 
 async function recordProgress(models, userId, chapterId, entryId) {
   const chapter = requireChapter(chapterId);
   const index = entryIndex(chapter, entryId);
-  const { profile } = await updatePlayerProfile(models, userId, (draft) => {
+  const { profile, result } = await updatePlayerProfile(models, userId, (draft) => {
     requireChapterAccess(draft, chapter);
     let progress = draft.chapterProgress.find(
       (entry) => entry.chapterId === chapterId,
@@ -116,14 +134,19 @@ async function recordProgress(models, userId, chapterId, entryId) {
       progress.lastEntryId = entryId;
       if (index > previousIndex) progress.furthestEntryId = entryId;
     }
-    applyChapterUnlocks(
+    const unlockedCharacters = applyChapterUnlocks(
       draft,
       chapter,
       Math.max(previousIndex, index),
       Boolean(progress.completedAt),
     );
+    const awardedItems = applyEntryRewards(draft, chapter, Math.max(previousIndex, index));
+    return {
+      ...(awardedItems.length ? { awardedItems } : {}),
+      ...(unlockedCharacters.length ? { unlockedCharacters } : {}),
+    };
   });
-  return progressFor(profile, chapterId);
+  return { ...progressFor(profile, chapterId), ...result };
 }
 
 async function completeChapter(models, userId, chapterId) {
@@ -144,11 +167,12 @@ async function completeChapter(models, userId, chapterId) {
       }
       const alreadyCompleted = Boolean(progress.completedAt);
       progress.completedAt ||= new Date();
-      applyChapterUnlocks(draft, chapter, chapter.entryIds.length - 1, true);
-      const awardedItems = chapter.rewards.length
-        ? applyItemReward(draft, `chapter-${chapterId}`, chapter.rewards)
-        : [];
-      return { alreadyCompleted, awardedItems };
+      const unlockedCharacters = applyChapterUnlocks(draft, chapter, chapter.entryIds.length - 1, true);
+      const awardedItems = [
+        ...applyEntryRewards(draft, chapter, chapter.entryIds.length - 1),
+        ...(chapter.rewards.length ? applyItemReward(draft, `chapter-${chapterId}`, chapter.rewards) : []),
+      ];
+      return { alreadyCompleted, awardedItems, ...(unlockedCharacters.length ? { unlockedCharacters } : {}) };
     },
   );
   return { progress: progressFor(profile, chapterId), ...result };

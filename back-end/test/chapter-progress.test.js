@@ -11,7 +11,7 @@ const { readConfig } = require("../src/config");
 const { dummyPasswordHash, issueSession } = require("../src/security");
 const { ensurePlayerProfile, applyProfileUnlocks } = require("../src/services/playerProfiles");
 const { applyItemReward } = require("../src/services/inventory");
-const { getChapter } = require("../src/data/chapters");
+const { chapters, getChapter } = require("../src/data/chapters");
 const { getStoryFact } = require("../src/data/storyFacts");
 
 const chapterId = "ancient-gold-coin";
@@ -22,14 +22,18 @@ const emptyProgress = { chapterId, entryId: null, furthestEntryId: null, complet
 
 describe("Chapter content references", () => {
   it("keeps explicit numeric IDs in the same reading order as the bundled story", function () {
-    const storyPath = path.join(__dirname, "../../front-end/src/content/story/ancient-gold-coin.js");
+    const storyDirectory = path.join(__dirname, "../../front-end/src/content/story");
     // A separately deployed back-end does not contain front-end source files.
-    if (!fs.existsSync(storyPath)) return this.skip();
-    const source = fs.readFileSync(storyPath, "utf8");
-    const ids = [...source.matchAll(/\bid:\s*(\d+)\s*,/g)].map((match) => Number(match[1]));
-    expect(ids).to.deep.equal(chapter.entryIds);
-    expect(new Set(ids).size).to.equal(ids.length);
-    expect(ids.every((id) => Number.isSafeInteger(id) && id > 0)).to.equal(true);
+    if (!fs.existsSync(storyDirectory)) return this.skip();
+    const allIds = [];
+    for (const story of chapters) {
+      const source = fs.readFileSync(path.join(storyDirectory, `${story.id}.js`), "utf8");
+      const ids = [...source.matchAll(/\bid:\s*(\d+)\s*,/g)].map((match) => Number(match[1]));
+      expect(ids).to.deep.equal(story.entryIds);
+      expect(ids.every((id) => Number.isSafeInteger(id) && id > 0)).to.equal(true);
+      allIds.push(...ids);
+    }
+    expect(new Set(allIds).size).to.equal(allIds.length);
     expect(chapter.characterUnlocks).to.deep.equal([
       { entryId: 1002, characterId: "ivan" }, { entryId: 1003, characterId: "ona" },
     ]);
@@ -209,7 +213,7 @@ describe("MongoDB chapter progress and rewards", function () {
 
   it("unlocks the second chapter only after the first is completed and tracks it separately", async () => {
     const { user, cookie } = await player();
-    const followUp = getChapter("the-quiet-shore");
+    const followUp = getChapter("the-white-bench");
     const followUpPath = `/api/game/chapters/${followUp.id}`;
     const firstEntry = followUp.entryIds[0];
     await seedFinalEntry(user);

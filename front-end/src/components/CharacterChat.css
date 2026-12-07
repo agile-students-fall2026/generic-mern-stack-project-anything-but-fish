@@ -213,7 +213,7 @@
   overflow: hidden;
   border: 1px solid #665747;
   border-radius: 10px;
-  background: rgb(246 235 212 / 94%);
+  background: rgba(246, 235, 212, 0.68);
   color: #29231d;
   font-family: "Chakra Petch", sans-serif;
 }
@@ -308,13 +308,16 @@
 
 .character-chat__send {
   position: absolute;
-  left: calc(570 / 1397 * 100%);
+  left: 50%;
   top: calc(620 / 801 * 100%);
+  transform: translateX(-50%);
+  display: grid;
+  place-items: center;
   width: calc(380 / 1397 * 100%);
   min-height: 30px;
-  border: 1px solid #42382e;
-  border-radius: 6px;
-  background: #42382e;
+  border: 1px solid #000;
+  border-radius: 2px;
+  background: #000;
   color: #fff;
   font-family: "Chakra Petch", sans-serif;
   font-weight: 700;

@@ -1,10 +1,11 @@
-import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
+import { BrowserRouter, Routes, Route, Navigate, useLocation } from "react-router-dom";
 import Welcome from "./components/Welcome";
 import Register from "./components/Register";
 import AccountCreated from "./components/AccountCreated";
 import Login from "./components/Login";
 import PasswordRecovery from "./components/PasswordRecovery";
 import { AuthProvider } from "./auth/AuthContext";
+import { GameSettingsProvider } from "./settings/GameSettingsContext";
 import ResetPassword from "./components/ResetPassword";
 import ResetConfirmation from "./components/ResetConfirmation";
 import MainScreen from "./components/MainScreen";
@@ -21,10 +22,18 @@ import Inventory from "./components/Inventory";
 import Collections from "./components/Collections";
 import Plots from "./components/Plots";
 
+function LegacyGameRedirect() {
+  const location = useLocation();
+  const pathname = /^\/game\/the-quiet-shore(?:\/|$)/.test(location.pathname)
+    ? "/the-white-bench/1"
+    : `${storyChapters[0].path}${location.pathname.slice("/game".length)}`;
+  return <Navigate to={{ pathname, search: location.search, hash: location.hash }} state={location.state} replace />;
+}
+
 function App() {
   return (
     <BrowserRouter>
-      <AuthProvider>
+      <AuthProvider><GameSettingsProvider>
         <Routes>
           <Route element={<MainMenuScene />}>
             <Route path="/" element={<Welcome />} />
@@ -47,6 +56,7 @@ function App() {
               <Route path="save-load" element={<SaveLoad mode="load" />} />
             </Route>
           ))}
+          <Route path="/game/*" element={<LegacyGameRedirect />} />
           {/* Old game reader
           <Route path="/game-old" element={<GameOld />} />
           <Route path="/game-old/:page" element={<GameOld />} />
@@ -57,13 +67,13 @@ function App() {
           <Route path="/chat/:name" element={<CharacterChat />}>
             <Route path="inventory" element={<Inventory />} />
           </Route>
-          <Route path="/inventory" element={<Navigate to="/game" state={{ openInventory: true }} replace />} />
+          <Route path="/inventory" element={<Navigate to={storyChapters[0].path} state={{ openInventory: true }} replace />} />
           <Route path="/collections" element={<Collections />} />
           <Route path="/plots/chapters/text" element={<Navigate to="/plots/chapters/ancient-gold-coin" replace />} />
           <Route path="/plots/:category?/:entryId?" element={<Plots />} />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
-      </AuthProvider>
+      </GameSettingsProvider></AuthProvider>
     </BrowserRouter>
   );
 }

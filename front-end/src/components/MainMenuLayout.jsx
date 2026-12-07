@@ -35,24 +35,25 @@ export function MainMenuScene() {
   );
 }
 
-export default function MainMenuLayout({ menuItems, footer, children, heading, status, camera = homeCamera, className = "", label = "Main menu" }) {
+export default function MainMenuLayout({ menuItems, footer, children, heading, status, canvasRef, guide, camera = homeCamera, className = "", label = "Main menu" }) {
   const navigate = useNavigate();
   const setCamera = useContext(MenuCameraContext);
   useLayoutEffect(() => { setCamera(camera); }, [camera, setCamera]);
 
   return (
     <main className={`main-screen${footer ? " main-screen--with-footer" : ""}${heading ? " main-screen--game-menu" : ""} ${className}`} aria-label={label}>
-      <div className="main-screen__canvas">
+      <div ref={canvasRef} className="main-screen__canvas">
         <nav className="main-screen__menu" aria-label="Main navigation">
           {heading && <h1 className="main-screen__heading">{heading}</h1>}
-          {menuItems.map(({ label, path, disabled = false }) => (
-            <button className="main-screen__button" key={path || label} type="button" disabled={disabled} onClick={() => navigate(path)}>
+          {menuItems.map(({ label, path, guideTarget, disabled = false }) => (
+            <button className="main-screen__button" data-guide={guideTarget} key={path || label} type="button" disabled={disabled} onClick={() => navigate(path)}>
               {label}
             </button>
           ))}
           {status && <div className="main-screen__status">{status}</div>}
         </nav>
         {footer && <div className="main-screen__footer">{footer}</div>}
+        {guide}
       </div>
       {children}
     </main>
