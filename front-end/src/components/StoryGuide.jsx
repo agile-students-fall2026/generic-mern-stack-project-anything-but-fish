@@ -1,7 +1,7 @@
-import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useAuth } from "../auth/AuthContext";
-import { completeStoryGuide, gameRequest } from "../lib/game-api";
+import { completeGuide, gameRequest } from "../lib/game-api";
 import "./StoryGuide.css";
 
 const steps = [
@@ -12,10 +12,16 @@ const steps = [
   { target: "saves", title: "Save/Load", text: "The fishhook opens Save / Load. Save your current page to a slot, or load a saved bookmark. Signed-in story progress is also recorded automatically." },
 ];
 const replaySteps = steps.filter(({ target }) => target !== "settings" && target !== "saves");
+// Guest previews remember dismissal across routes until the page is refreshed.
+const guestGuidesSeen = new Set();
 
-export default function StoryGuide({ ready, replay, canvasRef }) {
+export default function StoryGuide(props) {
+  return <OnboardingGuide {...props} steps={props.replay ? replaySteps : steps} />;
+}
+
+export function OnboardingGuide({ ready, replay = false, canvasRef, steps, seenKey = "storyGuideSeen", triggerClassName = "game__tool", label = "How to play" }) {
   const { user } = useAuth();
-  const [seen, setSeen] = useState(user ? null : false);
+  const [seen, setSeen] = useState(() => user ? null : guestGuidesSeen.has(seenKey));
   const [dismissed, setDismissed] = useState(false);
   const [requested, setRequested] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -31,16 +37,17 @@ export default function StoryGuide({ ready, replay, canvasRef }) {
     statusRequest.current = controller;
     const timer = setTimeout(() => controller.abort(), 10000);
     gameRequest("onboarding", { signal: controller.signal })
-      .then((data) => { if (!controller.signal.aborted) setSeen(data.storyGuideSeen); })
+      .then((data) => { if (!controller.signal.aborted) setSeen(data[seenKey]); })
       // Help remains available if this optional check fails; the story can still be read.
       .catch(() => {})
       .finally(() => clearTimeout(timer));
     return () => { clearTimeout(timer); controller.abort(); };
-  }, [user?.id]);
+  }, [user?.id, seenKey]);
 
   useEffect(() => () => { saveRequest.current?.abort(); saveRequest.current = null; }, []);
 
   function dismiss() {
+    if (!user && !replay) guestGuidesSeen.add(seenKey);
     setRequested(false);
     setDismissed(true);
     setError("");
@@ -56,8 +63,8 @@ export default function StoryGuide({ ready, replay, canvasRef }) {
     setSaving(true);
     setError("");
     try {
-      const data = await completeStoryGuide({ signal: controller.signal });
-      if (!controller.signal.aborted) { setSeen(data.storyGuideSeen); dismiss(); }
+      const data = await completeGuide(seenKey, { signal: controller.signal });
+      if (!controller.signal.aborted) { setSeen(data[seenKey]); dismiss(); }
     } catch {
       if (saveRequest.current === controller) setError("Your guide preference could not be saved. Please try again.");
     } finally {
@@ -68,10 +75,10 @@ export default function StoryGuide({ ready, replay, canvasRef }) {
 
   return (
     <>
-      <button ref={trigger} className="game__tool story-guide__trigger" type="button" disabled={!ready}
-        aria-label="How to play" aria-haspopup="dialog" title="How to play" onClick={() => setRequested(true)}>?</button>
+      <button ref={trigger} className={`${triggerClassName} story-guide__trigger`} type="button" disabled={!ready}
+        aria-label={label} aria-haspopup="dialog" title={label} onClick={() => setRequested(true)}>?</button>
       {open && createPortal(
-        <GuideDialog steps={replay ? replaySteps : steps} canvasRef={canvasRef} trigger={trigger}
+        <GuideDialog steps={steps} canvasRef={canvasRef} trigger={trigger}
           saving={saving} error={error} onClose={finish} onDismiss={dismiss} />,
         document.body,
       )}
@@ -88,19 +95,20 @@ function GuideDialog({ steps, canvasRef, trigger, saving, error, onClose, onDism
   const id = useId();
   const step = steps[index];
 
-  useLayoutEffect(() => {
+  useEffect(() => {
     const element = dialog.current;
-    element.showModal();
     return () => {
       element.close();
       if (trigger.current?.isConnected) trigger.current.focus({ preventScroll: true });
     };
   }, [trigger]);
 
-  useLayoutEffect(() => {
+  useEffect(() => {
+    // Parent canvas refs are attached after child layout effects on a fresh route.
     const canvas = canvasRef.current;
     const target = canvas?.querySelector(`[data-guide="${step.target}"]`);
     if (!target) return;
+    if (!dialog.current.open) dialog.current.showModal();
     function measure() {
       const frame = canvas.getBoundingClientRect();
       const rect = target.getBoundingClientRect();
@@ -142,7 +150,8 @@ function GuideDialog({ steps, canvasRef, trigger, saving, error, onClose, onDism
     };
   }, [step, canvasRef]);
 
-  useEffect(() => { title.current?.focus({ preventScroll: true }); }, [index]);
+  const positioned = layout !== null;
+  useEffect(() => { if (positioned) title.current?.focus({ preventScroll: true }); }, [index, positioned]);
 
   return (
     <dialog ref={dialog} className="story-guide" aria-labelledby={`${id}-title`} aria-describedby={`${id}-copy`}

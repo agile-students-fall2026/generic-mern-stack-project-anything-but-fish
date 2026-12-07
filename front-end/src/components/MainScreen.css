@@ -256,6 +256,16 @@
   overflow-wrap: anywhere;
 }
 
+.main-screen__guide {
+  position: absolute;
+  right: 6%;
+  bottom: max(3%, calc((100% - 100svh) / 2 + 16px));
+  box-sizing: border-box;
+  width: 40px;
+  height: 40px;
+  padding: 0;
+}
+
 .main-screen__account p {
   margin: 0 0 4px;
 }

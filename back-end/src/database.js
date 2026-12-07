@@ -91,6 +91,7 @@ function createModels(connection) {
     rewardClaims: { type: [rewardClaimSchema], default: [] },
     settings: { type: settingsSchema, default: () => ({ ...defaultSettings }) },
     storyGuideSeen: { type: Boolean, default: false },
+    mainMenuGuideSeen: { type: Boolean, default: false },
     saveSlots: {
       type: [saveSlotSchema],
       default: [],

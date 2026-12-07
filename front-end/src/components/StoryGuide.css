@@ -1,3 +1,4 @@
+.story-guide__trigger,
 .game__tool.story-guide__trigger {
   display: grid;
   place-items: center;
@@ -7,6 +8,7 @@
   background: #342f25e8;
   color: #f5dcaa;
   font: 600 22px / 1 "Chakra Petch", sans-serif;
+  cursor: pointer;
 }
 
 .story-guide {

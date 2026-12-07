@@ -39,15 +39,17 @@ function fixture() {
   return { profiles, writes, client: request(createApp({ config, models })) };
 }
 
-describe("Story onboarding", () => {
+describe("Player onboarding", () => {
   it("defaults new profiles to unseen and reads older profiles without the field as unseen", async () => {
     const connection = mongoose.createConnection();
     try {
       const { PlayerProfile } = createModels(connection);
-      expect(new PlayerProfile({ userId: users[0].id }).storyGuideSeen).to.equal(false);
+      const profile = new PlayerProfile({ userId: users[0].id });
+      expect(profile.storyGuideSeen).to.equal(false);
+      expect(profile.mainMenuGuideSeen).to.equal(false);
     } finally { await connection.close(); }
     const { client, writes } = fixture();
-    const result = await client.get(path).set("Cookie", cookie()).expect(200, { storyGuideSeen: false });
+    const result = await client.get(path).set("Cookie", cookie()).expect(200, { storyGuideSeen: false, mainMenuGuideSeen: false });
     expect(result.headers["cache-control"]).to.equal("no-store");
     expect(writes).to.have.length(0);
   });
@@ -58,7 +60,8 @@ describe("Story onboarding", () => {
     await client.patch(path).send({ storyGuideSeen: true }).expect(401);
     await client.patch(path).set("Cookie", cookie()).type("form").send({ storyGuideSeen: true }).expect(415);
     for (const body of [{}, [], { storyGuideSeen: false }, { storyGuideSeen: "true" },
-      { storyGuideSeen: null }, { storyGuideSeen: true, userId: users[1].id }]) {
+      { storyGuideSeen: null }, { storyGuideSeen: true, userId: users[1].id },
+      { mainMenuGuideSeen: false }, { mainMenuGuideSeen: "true" }, { mainMenuGuideSeen: true, storyGuideSeen: false }]) {
       await client.patch(path).set("Cookie", cookie()).send(body).expect(400);
     }
     expect(writes).to.have.length(0);
@@ -69,16 +72,33 @@ describe("Story onboarding", () => {
     const before = structuredClone(profiles.get(users[0].id));
     const other = structuredClone(profiles.get(users[1].id));
     await client.patch(`${path}?userId=${users[1].id}`).set("Cookie", cookie())
-      .send({ storyGuideSeen: true }).expect(200, { storyGuideSeen: true });
+      .send({ storyGuideSeen: true }).expect(200, { storyGuideSeen: true, mainMenuGuideSeen: false });
     expect(profiles.get(users[0].id)).to.deep.equal({ ...before, storyGuideSeen: true });
     expect(profiles.get(users[1].id)).to.deep.equal(other);
     expect(writes).to.deep.equal([{
       filter: { userId: users[0].id }, update: { $set: { storyGuideSeen: true } },
       options: { returnDocument: "after", runValidators: true, timestamps: false },
     }]);
-    await client.get(path).set("Cookie", cookie()).expect(200, { storyGuideSeen: true });
-    await client.get(path).set("Cookie", cookie(users[1])).expect(200, { storyGuideSeen: false });
-    await client.patch(path).set("Cookie", cookie()).send({ storyGuideSeen: true }).expect(200, { storyGuideSeen: true });
+    await client.get(path).set("Cookie", cookie()).expect(200, { storyGuideSeen: true, mainMenuGuideSeen: false });
+    await client.get(path).set("Cookie", cookie(users[1])).expect(200, { storyGuideSeen: false, mainMenuGuideSeen: false });
+    await client.patch(path).set("Cookie", cookie()).send({ storyGuideSeen: true }).expect(200, { storyGuideSeen: true, mainMenuGuideSeen: false });
     expect(writes).to.have.length(1);
+  });
+
+  it("tracks the menu independently and completes both guides atomically without repeat updates", async () => {
+    const { client, profiles, writes } = fixture();
+    await client.patch(path).set("Cookie", cookie()).send({ mainMenuGuideSeen: true })
+      .expect(200, { storyGuideSeen: false, mainMenuGuideSeen: true });
+    expect(writes[0].update).to.deep.equal({ $set: { mainMenuGuideSeen: true } });
+    const both = { storyGuideSeen: true, mainMenuGuideSeen: true };
+    await client.patch(path).set("Cookie", cookie()).send(both).expect(200, both);
+    expect(writes[1].update).to.deep.equal({ $set: { storyGuideSeen: true } });
+    await client.patch(path).set("Cookie", cookie()).send(both).expect(200, both);
+    expect(writes).to.have.length(2);
+    const before = structuredClone(profiles.get(users[1].id));
+    await client.patch(path).set("Cookie", cookie(users[1])).send(both).expect(200, both);
+    expect(writes).to.have.length(3);
+    expect(writes[2].update).to.deep.equal({ $set: both });
+    expect(profiles.get(users[1].id)).to.deep.equal({ ...before, ...both });
   });
 });
