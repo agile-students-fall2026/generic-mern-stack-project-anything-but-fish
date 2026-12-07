@@ -36,7 +36,7 @@ const chapters = [
       2037, 2038, 2065, 2039, 2040, 2066,
     ],
     characterUnlocks: [],
-    collectionIds: [],
+    collectionIds: ["photo-2"],
     rewards: [],
     factIds: [],
   },

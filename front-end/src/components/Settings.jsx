@@ -2,15 +2,14 @@ import { useEffect, useRef, useState } from "react";
 import GamePopup from "./GamePopup";
 import GameDataStatus from "./GameDataStatus";
 import { useGameSettings } from "../settings/GameSettingsContext";
-import { updateSettings } from "../lib/game-api";
 import "./Settings.css";
 
 export default function Settings() {
-  const { data, loading, error, retry, acceptSaved } = useGameSettings();
+  const { data, loading, error, retry, saveSettings } = useGameSettings();
   const [draft, setDraft] = useState(null);
   const [busy, setBusy] = useState(false);
   const [saveError, setSaveError] = useState("");
-  const [saved, setSaved] = useState(false);
+  const [saved, setSaved] = useState("");
   const request = useRef(null);
   const copy = data?.labels.en;
 
@@ -19,7 +18,7 @@ export default function Settings() {
 
   function change(field, value) {
     setDraft((previous) => ({ ...previous, [field]: value }));
-    setSaved(false);
+    setSaved("");
     setSaveError("");
   }
 
@@ -31,15 +30,11 @@ export default function Settings() {
     let timedOut = false;
     const timer = setTimeout(() => { timedOut = true; controller.abort(); }, 10000);
     setBusy(true);
-    setSaved(false);
+    setSaved("");
     setSaveError("");
     try {
-      const result = await updateSettings(draft, { signal: controller.signal });
-      if (!controller.signal.aborted) {
-        acceptSaved(result);
-        setDraft(result.settings);
-        setSaved(true);
-      }
+      const message = await saveSettings(draft, { signal: controller.signal });
+      if (!controller.signal.aborted) setSaved(message);
     } catch (failure) {
       if (request.current !== controller) return;
       if (timedOut) setSaveError(copy.timeout);
@@ -74,7 +69,7 @@ export default function Settings() {
             </div>
             <button className="settings-form__apply" type="submit">{busy ? copy.saving : copy.apply}</button>
           </fieldset>
-          {saved && <p className="settings-form__feedback" role="status">{copy.saved}</p>}
+          {saved && <p className="settings-form__feedback" role="status">{saved}</p>}
           {saveError && <p className="settings-form__feedback settings-form__feedback--error" role="alert">{saveError}</p>}
         </form>
       )}

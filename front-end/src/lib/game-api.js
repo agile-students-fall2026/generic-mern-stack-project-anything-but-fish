@@ -72,7 +72,7 @@ async function requestGame(path, validate, { signal, method = "GET", body, actio
 }
 
 export function gameRequest(resource, options = {}) {
-  const validate = validators[resource];
+  const validate = validators[resource === "settings/defaults" ? "settings" : resource];
   if (!validate) return Promise.reject(new Error("Unknown game resource."));
   return requestGame(resource, validate, options);
 }

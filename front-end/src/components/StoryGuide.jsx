@@ -2,6 +2,7 @@ import { useEffect, useId, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useAuth } from "../auth/AuthContext";
 import { completeGuide, gameRequest } from "../lib/game-api";
+import { readGuestGuide, writeGuestGuide } from "../lib/guest-guides.js";
 import "./StoryGuide.css";
 
 const steps = [
@@ -12,7 +13,7 @@ const steps = [
   { target: "saves", title: "Save/Load", text: "The fishhook opens Save / Load. Save your current page to a slot, or load a saved bookmark. Signed-in story progress is also recorded automatically." },
 ];
 const replaySteps = steps.filter(({ target }) => target !== "saves");
-// Guest previews remember dismissal across routes until the page is refreshed.
+// Keep dismissal for this visit even when browser storage is unavailable.
 const guestGuidesSeen = new Set();
 
 export default function StoryGuide(props) {
@@ -21,7 +22,7 @@ export default function StoryGuide(props) {
 
 export function OnboardingGuide({ ready, replay = false, canvasRef, steps, seenKey = "storyGuideSeen", triggerClassName = "game__tool", label = "How to play" }) {
   const { user } = useAuth();
-  const [seen, setSeen] = useState(() => user ? null : guestGuidesSeen.has(seenKey));
+  const [seen, setSeen] = useState(() => user ? null : readGuestGuide(seenKey) || guestGuidesSeen.has(seenKey));
   const [dismissed, setDismissed] = useState(false);
   const [requested, setRequested] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -47,7 +48,11 @@ export function OnboardingGuide({ ready, replay = false, canvasRef, steps, seenK
   useEffect(() => () => { saveRequest.current?.abort(); saveRequest.current = null; }, []);
 
   function dismiss() {
-    if (!user && !replay) guestGuidesSeen.add(seenKey);
+    if (!user && !replay) {
+      if (writeGuestGuide(seenKey)) guestGuidesSeen.delete(seenKey);
+      else guestGuidesSeen.add(seenKey);
+      setSeen(true);
+    }
     setRequested(false);
     setDismissed(true);
     setError("");
