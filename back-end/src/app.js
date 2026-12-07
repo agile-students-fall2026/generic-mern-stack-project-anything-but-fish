@@ -15,6 +15,7 @@ const unlocksRouter = require("./routes/unlocks");
 const plotsRouter = require("./routes/plots");
 const chatRouter = require("./routes/chat");
 const savesRouter = require("./routes/saves");
+const onboardingRouter = require("./routes/onboarding");
 const { createSettingsRouter } = require("./routes/settings");
 const { ensurePlayerProfile } = require("./services/playerProfiles");
 
@@ -134,6 +135,7 @@ function createApp({ config = readConfig({}, { requireDatabase: false }), models
   app.use("/api/game/chat", resolveChatPlayer, chatRouter);
   app.use("/api/game/settings", requirePlayerProfile, createSettingsRouter());
   app.use("/api/game/saves", requirePlayerProfile, savesRouter);
+  app.use("/api/game/onboarding", requirePlayerProfile, onboardingRouter);
 
   app.use((_req, res) => res.status(404).json({ detail: "Not found" }));
   app.use((error, _req, res, _next) => {

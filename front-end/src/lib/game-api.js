@@ -13,6 +13,7 @@ const icons = new Set([
   // "key", "notebook", "tape", "photograph",
 ]);
 const validators = {
+  onboarding: (data) => typeof data?.storyGuideSeen === "boolean",
   plots: (data) => list(data?.categories, (category) => id(category?.id) && text(category.title)
     && list(category.entries, (entry) => id(entry?.id) && text(entry.title)
       && Number.isSafeInteger(entry.total) && entry.total >= 0
@@ -96,5 +97,11 @@ export async function loadGame(slotId, { signal } = {}) {
 export async function updateSettings(payload, { signal } = {}) {
   return requestGame("settings", validators.settings, {
     signal, method: "PATCH", body: payload, action: "update your settings",
+  });
+}
+
+export function completeStoryGuide({ signal } = {}) {
+  return requestGame("onboarding", (data) => data?.storyGuideSeen === true, {
+    signal, method: "PATCH", body: { storyGuideSeen: true }, action: "save your guide preference",
   });
 }

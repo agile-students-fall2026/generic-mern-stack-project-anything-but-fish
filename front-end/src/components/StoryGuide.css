@@ -1,0 +1,112 @@
+.game__tool.story-guide__trigger {
+  display: grid;
+  place-items: center;
+  min-height: 36px;
+  border: 1px solid #b6a476;
+  border-radius: 50%;
+  background: #342f25e8;
+  color: #f5dcaa;
+  font: 600 22px / 1 "Chakra Petch", sans-serif;
+}
+
+.story-guide {
+  position: fixed;
+  inset: 0;
+  box-sizing: border-box;
+  width: 100vw;
+  max-width: none;
+  height: 100dvh;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+  border: 0;
+  background: transparent;
+  color: #352e22;
+  font: 15px / 1.5 "Chakra Petch", sans-serif;
+}
+
+.story-guide::backdrop { background: transparent; }
+
+.story-guide__spotlight {
+  position: absolute;
+  box-sizing: border-box;
+  border: 2px solid #ffd693;
+  border-radius: 8px;
+  box-shadow: 0 0 0 100vmax #0d100fcc, 0 0 18px #ffd69380;
+  pointer-events: none;
+}
+
+.story-guide__arrow {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  color: #ffd693;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  pointer-events: none;
+}
+
+.story-guide__note {
+  position: absolute;
+  width: min(300px, calc(100vw - 32px));
+  filter: drop-shadow(2px 5px 5px #0006);
+}
+
+.story-guide__paper {
+  box-sizing: border-box;
+  max-height: calc(100dvh - 24px);
+  overflow-y: auto;
+  padding: 22px 22px 16px;
+  background: repeating-linear-gradient(4deg, #8d764906 0 1px, transparent 1px 5px), linear-gradient(120deg, #ede2c5, #ddc89c);
+  clip-path: polygon(1% 1%, 21% 0, 38% 1%, 63% 0, 83% 1%, 99% 0, 100% 22%, 99% 57%, 100% 98%, 77% 100%, 53% 98%, 27% 100%, 0 98%, 1% 74%, 0 43%);
+  scrollbar-width: thin;
+}
+
+.story-guide__eyebrow {
+  display: flex;
+  justify-content: space-between;
+  color: #746040;
+  font-size: 11px;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+.story-guide__note h2 {
+  margin: 12px 0 10px;
+  font: 400 20px / 1.4 "Luna", cursive;
+}
+
+.story-guide__note h2:focus { outline: none; }
+.story-guide__note p { margin: 0 0 16px; }
+
+.story-guide__actions { display: flex; align-items: center; gap: 6px; }
+.story-guide__actions button,
+.story-guide__feedback button {
+  min-height: 44px;
+  padding: 8px 10px;
+  border: 1px solid #8e7954;
+  border-radius: 2px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+.story-guide__actions .story-guide__skip { margin-right: auto; padding-left: 0; border-color: transparent; }
+.story-guide__actions .story-guide__next { background: #493e2e; border-color: #493e2e; color: #fff1d4; }
+.story-guide__actions button:hover { filter: brightness(1.15); }
+.story-guide__actions button:focus-visible { outline: 2px solid #785c28; outline-offset: 2px; }
+.story-guide__actions button:disabled { opacity: 0.55; cursor: wait; }
+.story-guide__feedback { font-size: 13px; }
+.story-guide__feedback p { margin-bottom: 6px; }
+.story-guide__feedback button { min-height: 36px; margin: 0 6px 12px 0; }
+
+@media (max-height: 420px) {
+  .story-guide__paper { padding: 14px 20px 12px; }
+  .story-guide__note h2 { margin: 6px 0; font-size: 20px; }
+  .story-guide__note p { margin-bottom: 10px; font-size: 14px; }
+}

@@ -1,6 +1,7 @@
-import { memo, useCallback, useEffect, useMemo, useState } from "react";
+import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link, Navigate, Outlet, useLocation, useMatch, useNavigate, useParams } from "react-router-dom";
 import StoryScene from "./StoryScene.jsx";
+import StoryGuide from "./StoryGuide.jsx";
 import { ItemRewardNotifications, itemAcquiredImages } from "./ItemAcquired.jsx";
 import usePreloadedImages from "../hooks/usePreloadedImages.js";
 import useChapterProgress from "../hooks/useChapterProgress.js";
@@ -102,6 +103,8 @@ function GameReader({ story, nextStory, checkingSession, progressEnabled, replay
   const location = useLocation();
   const settingsRoute = useMatch(`${gamePath}/:page?/settings`);
   const savesRoute = useMatch(`${gamePath}/:page?/save-load`);
+  const storyRoute = useMatch({ path: `${gamePath}/:page`, end: true });
+  const canvasRef = useRef(null);
   const pageNumber = Number(page);
   const entry = storyEntries[pageNumber - 1];
   const modeSearch = replay ? "?replay=1" : "";
@@ -208,9 +211,9 @@ function GameReader({ story, nextStory, checkingSession, progressEnabled, replay
       {(!sceneReady || sceneError) && (
         <StoryLoading {...preload} total={gameImages.length} error={sceneError} retry={retryScene} />
       )}
-      <div className="game__canvas" inert={!sceneReady || sceneError} aria-hidden={!sceneReady || sceneError}>
+      <div ref={canvasRef} className="game__canvas" inert={!sceneReady || sceneError} aria-hidden={!sceneReady || sceneError}>
         {backgroundLayers.map((src) => <ArtworkLayer key={src} src={src} />)}
-        <div className="game__scene-mask" aria-hidden="true">
+        <div className="game__scene-mask" data-guide="scene" aria-hidden="true">
           <StoryScene
             background={background}
             camera={camera}
@@ -243,7 +246,7 @@ function GameReader({ story, nextStory, checkingSession, progressEnabled, replay
           </p>
           <ArtworkLayer src={fishingHook} className="game__line-bottom" />
           {!replay && <>
-            <Link className="game__hook" to="save-load" state={{ overlay: true }} aria-label="Save and load" aria-haspopup="dialog" title="Save / Load" />
+            <Link className="game__hook" data-guide="saves" to="save-load" state={{ overlay: true }} aria-label="Save and load" aria-haspopup="dialog" title="Save / Load" />
             <span className="game__hook-highlight" aria-hidden="true" />
           </>}
           <button
@@ -255,6 +258,7 @@ function GameReader({ story, nextStory, checkingSession, progressEnabled, replay
           />
           <button
             className="game__page-button game__page-button--next"
+            data-guide="radio"
             type="button"
             aria-label="Next dialogue"
             disabled={pageNumber === storyEntries.length || progressPending}
@@ -265,12 +269,13 @@ function GameReader({ story, nextStory, checkingSession, progressEnabled, replay
           <Link className="game__tool" to={replay ? "/play/chapters" : "/starting"} aria-label={replay ? "Back to chapter select" : "Back to home"}>
             <img src={homeIcon} alt="" width="152" height="152" draggable={false} />
           </Link>
-          <Link className="game__tool" to={{ pathname: "inventory", search: modeSearch }} state={{ overlay: true }} aria-label="Inventory" aria-haspopup="dialog">
+          <Link className="game__tool" data-guide="inventory" to={{ pathname: "inventory", search: modeSearch }} state={{ overlay: true }} aria-label="Inventory" aria-haspopup="dialog">
             <img src={inventoryIcon} alt="" width="152" height="152" draggable={false} />
           </Link>
-          {!replay && <Link className="game__tool" to="settings" state={{ overlay: true }} aria-label="Settings" aria-haspopup="dialog">
+          {!replay && <Link className="game__tool" data-guide="settings" to="settings" state={{ overlay: true }} aria-label="Settings" aria-haspopup="dialog">
             <img src={settingsIcon} alt="" width="152" height="152" draggable={false} />
           </Link>}
+          <StoryGuide ready={sceneReady && !sceneError && !!storyRoute} replay={replay} canvasRef={canvasRef} />
         </nav>
         {!replay && chapter.completion?.awardedItems.length > 0 && chapter.completion !== dismissedCompletion && (
           <ItemRewardNotifications key={chapter.completion.progress.completedAt} rewards={chapter.completion.awardedItems}

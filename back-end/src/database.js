@@ -90,6 +90,7 @@ function createModels(connection) {
     chapterProgress: { type: [chapterProgressSchema], default: [] },
     rewardClaims: { type: [rewardClaimSchema], default: [] },
     settings: { type: settingsSchema, default: () => ({ ...defaultSettings }) },
+    storyGuideSeen: { type: Boolean, default: false },
     saveSlots: {
       type: [saveSlotSchema],
       default: [],
