@@ -45,6 +45,19 @@
   height: auto;
   pointer-events: none;
   user-select: none;
+  transition: transform 0.15s ease, filter 0.15s ease;
+}
+
+@media (hover: hover) {
+  .choose-character__back:hover img {
+    transform: scale(1.1);
+    filter: brightness(1.25) drop-shadow(0 4px 6px rgb(0 0 0 / 60%));
+  }
+}
+
+.choose-character__back:active img {
+  transform: scale(0.97);
+  filter: brightness(1.1);
 }
 
 .choose-character__back:focus-visible {
