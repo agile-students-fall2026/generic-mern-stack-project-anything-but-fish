@@ -316,7 +316,7 @@
   z-index: 2;
   top: 12px;
   right: 12px;
-  max-width: calc(100% - 24px);
+  max-width: min(19rem, calc(100% - 84px));
   padding: 8px 12px;
   border: 1px solid #a99b7a;
   border-radius: 3px;
@@ -338,3 +338,25 @@
   cursor: pointer;
 }
 .game__progress button:disabled { opacity: 0.5; cursor: default; }
+
+
+.game__chapter-title {
+  font-weight: 700;
+}
+
+.game__page-count {
+  color: #ded3bc;
+  font-size: 0.85em;
+}
+
+.game__progress > div:not(:empty) {
+  margin-top: 6px;
+}
+
+.game__continue {
+  display: inline-block;
+  margin-top: 6px;
+  padding: 4px 8px;
+  border: 1px solid currentColor;
+  border-radius: 2px;
+}

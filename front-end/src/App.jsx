@@ -9,6 +9,7 @@ import ResetPassword from "./components/ResetPassword";
 import ResetConfirmation from "./components/ResetConfirmation";
 import MainScreen from "./components/MainScreen";
 import Game from "./components/Game";
+import { storyChapters } from "./content/story/chapters.js";
 // import GameOld from "./components/GameOld";
 import Settings from "./components/Settings";
 import SaveLoad from "./components/SaveLoad";
@@ -31,12 +32,13 @@ function App() {
           <Route path="/reset-password" element={<ResetPassword />} />
           <Route path="/reset-confirmation" element={<ResetConfirmation />} />
           <Route path="/starting" element={<MainScreen />} />
-          <Route path="/game" element={<Game />} />
-          <Route path="/game/:page" element={<Game />}>
-            <Route path="inventory" element={<Inventory />} />
-            <Route path="settings" element={<Settings />} />
-            <Route path="save-load" element={<SaveLoad mode="load" />} />
-          </Route>
+          {storyChapters.map((story, index) => (
+            <Route key={story.id} path={`${story.path}/:page?`} element={<Game story={story} nextStory={storyChapters[index + 1]} />}>
+              <Route path="inventory" element={<Inventory />} />
+              <Route path="settings" element={<Settings />} />
+              <Route path="save-load" element={<SaveLoad mode="load" />} />
+            </Route>
+          ))}
           {/* Old game reader
           <Route path="/game-old" element={<GameOld />} />
           <Route path="/game-old/:page" element={<GameOld />} />

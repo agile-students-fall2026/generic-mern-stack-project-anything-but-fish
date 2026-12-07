@@ -22,6 +22,16 @@ const chapters = [
     rewards: [{ itemId: "ancient-coin", count: 1 }],
     factIds: storyFacts.filter((fact) => fact.chapterId === "ancient-gold-coin").map((fact) => fact.id),
   },
+  {
+    id: "the-quiet-shore",
+    title: "The Quiet Shore",
+    prerequisiteId: "ancient-gold-coin",
+    entryIds: [2001, 2002, 2003, 2004, 2005, 2006],
+    characterUnlocks: [],
+    collectionIds: [],
+    rewards: [],
+    factIds: [],
+  },
 ];
 
 function getChapter(chapterId) {

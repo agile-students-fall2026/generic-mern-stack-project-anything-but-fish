@@ -17,6 +17,17 @@ function requireChapter(chapterId) {
   return chapter;
 }
 
+function requireChapterAccess(profile, chapter) {
+  if (!chapter.prerequisiteId) return;
+  const completed = (profile.chapterProgress || []).some(
+    (entry) => entry.chapterId === chapter.prerequisiteId && entry.completedAt,
+  );
+  if (!completed) {
+    const prerequisite = getChapter(chapter.prerequisiteId);
+    throw new HttpError(403, `Complete ${prerequisite.title} to unlock this chapter.`);
+  }
+}
+
 function entryIndex(chapter, entryId) {
   if (!Number.isSafeInteger(entryId))
     throw new HttpError(400, "Provide a numeric story entry ID.");
@@ -30,7 +41,7 @@ function entryIndex(chapter, entryId) {
 }
 
 function progressFor(profile, chapterId) {
-  requireChapter(chapterId);
+  requireChapterAccess(profile, requireChapter(chapterId));
   const entry = (profile.chapterProgress || []).find(
     (item) => item.chapterId === chapterId,
   );
@@ -63,6 +74,7 @@ async function recordProgress(models, userId, chapterId, entryId) {
   const chapter = requireChapter(chapterId);
   const index = entryIndex(chapter, entryId);
   const { profile } = await updatePlayerProfile(models, userId, (draft) => {
+    requireChapterAccess(draft, chapter);
     let progress = draft.chapterProgress.find(
       (entry) => entry.chapterId === chapterId,
     );
@@ -102,6 +114,7 @@ async function completeChapter(models, userId, chapterId) {
     models,
     userId,
     (draft) => {
+      requireChapterAccess(draft, chapter);
       const progress = draft.chapterProgress.find(
         (entry) => entry.chapterId === chapterId,
       );
@@ -114,11 +127,9 @@ async function completeChapter(models, userId, chapterId) {
       const alreadyCompleted = Boolean(progress.completedAt);
       progress.completedAt ||= new Date();
       applyChapterUnlocks(draft, chapter, chapter.entryIds.length - 1, true);
-      const awardedItems = applyItemReward(
-        draft,
-        `chapter-${chapterId}`,
-        chapter.rewards,
-      );
+      const awardedItems = chapter.rewards.length
+        ? applyItemReward(draft, `chapter-${chapterId}`, chapter.rewards)
+        : [];
       return { alreadyCompleted, awardedItems };
     },
   );
@@ -129,6 +140,7 @@ async function unlockReachedEntry(models, userId, chapterId, entryId) {
   const chapter = requireChapter(chapterId);
   const index = entryIndex(chapter, entryId);
   const { profile } = await updatePlayerProfile(models, userId, (draft) => {
+    requireChapterAccess(draft, chapter);
     const progress = draft.chapterProgress.find(
       (entry) => entry.chapterId === chapterId,
     );
@@ -157,6 +169,7 @@ async function claimChapterReward(models, userId, chapterId) {
     models,
     userId,
     (draft) => {
+      requireChapterAccess(draft, chapter);
       if (
         !draft.chapterProgress.some(
           (entry) => entry.chapterId === chapterId && entry.completedAt,
@@ -167,7 +180,9 @@ async function claimChapterReward(models, userId, chapterId) {
           "Complete this chapter before collecting its reward.",
         );
       }
-      return applyItemReward(draft, `chapter-${chapterId}`, chapter.rewards);
+      return chapter.rewards.length
+        ? applyItemReward(draft, `chapter-${chapterId}`, chapter.rewards)
+        : [];
     },
   );
   return { ...inventoryFor(profile), awardedItems };

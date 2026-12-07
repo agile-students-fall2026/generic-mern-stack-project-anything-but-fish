@@ -24,7 +24,7 @@ function scene(src, width = 2480, height = 3508) {
   return { src, width, height, viewBox: `0 0 ${width} ${height}` };
 }
 
-const backgrounds = {
+export const backgrounds = {
   pond: scene(pondImage),
   coinMemory: scene(coinMemoryImage),
   miningRoutine: scene(miningRoutineImage),
