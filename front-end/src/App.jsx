@@ -5,6 +5,7 @@ import AccountCreated from "./components/AccountCreated";
 import Login from "./components/Login";
 import PasswordRecovery from "./components/PasswordRecovery";
 import { AuthProvider } from "./auth/AuthContext";
+import { GameSettingsProvider } from "./settings/GameSettingsContext";
 import ResetPassword from "./components/ResetPassword";
 import ResetConfirmation from "./components/ResetConfirmation";
 import MainScreen from "./components/MainScreen";
@@ -24,7 +25,7 @@ import Plots from "./components/Plots";
 function App() {
   return (
     <BrowserRouter>
-      <AuthProvider>
+      <AuthProvider><GameSettingsProvider>
         <Routes>
           <Route element={<MainMenuScene />}>
             <Route path="/" element={<Welcome />} />
@@ -63,7 +64,7 @@ function App() {
           <Route path="/plots/:category?/:entryId?" element={<Plots />} />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
-      </AuthProvider>
+      </GameSettingsProvider></AuthProvider>
     </BrowserRouter>
   );
 }

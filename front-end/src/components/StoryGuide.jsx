@@ -11,7 +11,7 @@ const steps = [
   { target: "settings", title: "Adjust settings", text: "The gear opens your sound and language settings. Choose your preferences, then press Apply." },
   { target: "saves", title: "Save/Load", text: "The fishhook opens Save / Load. Save your current page to a slot, or load a saved bookmark. Signed-in story progress is also recorded automatically." },
 ];
-const replaySteps = steps.filter(({ target }) => target !== "settings" && target !== "saves");
+const replaySteps = steps.filter(({ target }) => target !== "saves");
 // Guest previews remember dismissal across routes until the page is refreshed.
 const guestGuidesSeen = new Set();
 

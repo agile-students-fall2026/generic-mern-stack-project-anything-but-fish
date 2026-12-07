@@ -1,18 +1,18 @@
 import { useEffect, useRef, useState } from "react";
 import GamePopup from "./GamePopup";
 import GameDataStatus from "./GameDataStatus";
-import { useGameData } from "../hooks/useGameData";
+import { useGameSettings } from "../settings/GameSettingsContext";
 import { updateSettings } from "../lib/game-api";
 import "./Settings.css";
 
 export default function Settings() {
-  const { data, loading, error, retry } = useGameData("settings");
+  const { data, loading, error, retry, acceptSaved } = useGameSettings();
   const [draft, setDraft] = useState(null);
   const [busy, setBusy] = useState(false);
   const [saveError, setSaveError] = useState("");
   const [saved, setSaved] = useState(false);
   const request = useRef(null);
-  const copy = data?.labels[draft?.language || data.settings.language];
+  const copy = data?.labels.en;
 
   useEffect(() => { if (data) setDraft(data.settings); }, [data]);
   useEffect(() => () => { request.current?.abort(); request.current = null; }, []);
@@ -36,6 +36,7 @@ export default function Settings() {
     try {
       const result = await updateSettings(draft, { signal: controller.signal });
       if (!controller.signal.aborted) {
+        acceptSaved(result);
         setDraft(result.settings);
         setSaved(true);
       }

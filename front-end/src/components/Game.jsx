@@ -7,6 +7,8 @@ import usePreloadedImages from "../hooks/usePreloadedImages.js";
 import useChapterProgress from "../hooks/useChapterProgress.js";
 import { useAuth } from "../auth/AuthContext";
 import { getEntryPage } from "../lib/chapter-api.js";
+import { useGameSettings } from "../settings/GameSettingsContext";
+import { getStoryText } from "../content/story/text.js";
 
 import deskBackground from "../assets/game/desk-background.png";
 import folderBackground from "../assets/game/folder-background.png";
@@ -98,10 +100,10 @@ export default function Game({ story, nextStory }) {
 
 function GameReader({ story, nextStory, checkingSession, progressEnabled, replay }) {
   const { id: chapterId, title: chapterTitle, path: gamePath, entries: storyEntries } = story;
+  const { language } = useGameSettings();
   const { page } = useParams();
   const navigate = useNavigate();
   const location = useLocation();
-  const settingsRoute = useMatch(`${gamePath}/:page?/settings`);
   const savesRoute = useMatch(`${gamePath}/:page?/save-load`);
   const storyRoute = useMatch({ path: `${gamePath}/:page`, end: true });
   const canvasRef = useRef(null);
@@ -179,12 +181,13 @@ function GameReader({ story, nextStory, checkingSession, progressEnabled, replay
   if (!/^[1-9]\d*$/.test(page ?? "") || pageNumber > storyEntries.length) {
     return <Navigate to={replay ? pagePath(1) : gamePath} replace />;
   }
-  // A direct overlay link must not turn a replay into a save or settings write.
-  if (replay && (settingsRoute || savesRoute)) {
+  // A replay may change preferences, but must not save or load story progress.
+  if (replay && savesRoute) {
     return <Navigate to={pagePath(pageNumber)} replace />;
   }
 
-  const { background, camera, dialogue, speaker } = entry;
+  const { background, camera, speaker } = entry;
+  const dialogue = getStoryText(chapterId, entry, language);
   const dialogueText = dialogue?.trim() ? dialogue : "...";
   const speakerPortrait = Object.hasOwn(speakerPortraits, speaker) ? speakerPortraits[speaker] : null;
 
@@ -272,9 +275,9 @@ function GameReader({ story, nextStory, checkingSession, progressEnabled, replay
           <Link className="game__tool" data-guide="inventory" to={{ pathname: "inventory", search: modeSearch }} state={{ overlay: true }} aria-label="Inventory" aria-haspopup="dialog">
             <img src={inventoryIcon} alt="" width="152" height="152" draggable={false} />
           </Link>
-          {!replay && <Link className="game__tool" data-guide="settings" to="settings" state={{ overlay: true }} aria-label="Settings" aria-haspopup="dialog">
+          <Link className="game__tool" data-guide="settings" to={{ pathname: "settings", search: modeSearch }} state={{ overlay: true }} aria-label="Settings" aria-haspopup="dialog">
             <img src={settingsIcon} alt="" width="152" height="152" draggable={false} />
-          </Link>}
+          </Link>
           <StoryGuide ready={sceneReady && !sceneError && !!storyRoute} replay={replay} canvasRef={canvasRef} />
         </nav>
         {!replay && chapter.completion?.awardedItems.length > 0 && chapter.completion !== dismissedCompletion && (

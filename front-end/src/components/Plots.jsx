@@ -8,6 +8,8 @@ import backIcon from "../assets/game/home-icon.png";
 import { useGameData } from "../hooks/useGameData";
 import { useAuth } from "../auth/AuthContext";
 import { storyChapters } from "../content/story/chapters.js";
+import { useGameSettings } from "../settings/GameSettingsContext";
+import { getStoryText } from "../content/story/text.js";
 import GameDataStatus from "./GameDataStatus";
 import "./Plots.css";
 
@@ -45,6 +47,7 @@ function PlotsCanvas({ children }) {
 }
 
 function PlotsContents() {
+  const { language } = useGameSettings();
   const { category: categoryId, entryId } = useParams();
   const location = useLocation();
   const navigate = useNavigate();
@@ -167,7 +170,8 @@ function PlotsContents() {
                     <h1 id="plots-detail-title" ref={detailHeadingRef} tabIndex={-1}>{entry.title}</h1>
                     {story && <Link className="plots__replay" to={`${story.path}/1?replay=1`}>Read chapter again</Link>}
                     {story
-                      ? story.entries.filter((line) => line.dialogue.trim()).map((line) => <p key={line.id}>{line.dialogue}</p>)
+                      ? story.entries.map((line) => ({ id: line.id, text: getStoryText(story.id, line, language) }))
+                        .filter((line) => line.text.trim()).map((line) => <p key={line.id}>{line.text}</p>)
                       : entry.description.map((paragraph, index) => <p key={index}>{paragraph}</p>)}
                   </div>
                 </section>
