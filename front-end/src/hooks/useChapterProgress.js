@@ -11,7 +11,7 @@ async function writeWithTimeout(action) {
   } finally { clearTimeout(timer); }
 }
 
-export default function useChapterProgress(chapterId, enabled) {
+export default function useChapterProgress(chapterId, enabled, { readOnly = false } = {}) {
   const [progress, setProgress] = useState(null);
   const [loading, setLoading] = useState(enabled);
   const [saving, setSaving] = useState(false);
@@ -61,7 +61,7 @@ export default function useChapterProgress(chapterId, enabled) {
   }, [chapterId, enabled, readAttempt]);
 
   const flush = useCallback(async () => {
-    if (writing.current || failure.current || !ready.current) return;
+    if (readOnly || writing.current || failure.current || !ready.current) return;
     writing.current = true;
     setSaving(true);
     try {
@@ -85,18 +85,18 @@ export default function useChapterProgress(chapterId, enabled) {
       writing.current = false;
       if (alive.current) setSaving(false);
     }
-  }, [chapterId]);
+  }, [chapterId, readOnly]);
 
   const recordEntry = useCallback((entryId) => {
-    if (!enabled || !ready.current || finishing.current) return;
+    if (!enabled || readOnly || !ready.current || finishing.current) return;
     const previous = queue.current.length ? queue.current.at(-1) : latest.current?.entryId;
     if (previous === entryId) return;
     queue.current.push(entryId);
     void flush();
-  }, [enabled, flush]);
+  }, [enabled, readOnly, flush]);
 
   const finish = useCallback(async () => {
-    if (!enabled || !ready.current || writing.current || queue.current.length || finishing.current) return;
+    if (!enabled || readOnly || !ready.current || writing.current || queue.current.length || finishing.current) return;
     finishing.current = true;
     setCompleting(true);
     setError(null);
@@ -115,7 +115,7 @@ export default function useChapterProgress(chapterId, enabled) {
       finishing.current = false;
       if (alive.current) setCompleting(false);
     }
-  }, [chapterId, enabled]);
+  }, [chapterId, enabled, readOnly]);
 
   const retry = useCallback(() => {
     const action = failure.current?.action;

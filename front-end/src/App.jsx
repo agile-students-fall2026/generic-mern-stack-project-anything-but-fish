@@ -8,6 +8,8 @@ import { AuthProvider } from "./auth/AuthContext";
 import ResetPassword from "./components/ResetPassword";
 import ResetConfirmation from "./components/ResetConfirmation";
 import MainScreen from "./components/MainScreen";
+import { MainMenuScene } from "./components/MainMenuLayout";
+import GameMenu from "./components/GameMenu";
 import Game from "./components/Game";
 import { storyChapters } from "./content/story/chapters.js";
 // import GameOld from "./components/GameOld";
@@ -24,14 +26,20 @@ function App() {
     <BrowserRouter>
       <AuthProvider>
         <Routes>
-          <Route path="/" element={<Welcome />} />
+          <Route element={<MainMenuScene />}>
+            <Route path="/" element={<Welcome />} />
+            <Route path="/starting" element={<MainScreen />} />
+            <Route path="/play" element={<GameMenu />}>
+              <Route path="inventory" element={<Inventory />} />
+            </Route>
+            <Route path="/play/chapters" element={<GameMenu chapterSelect />} />
+          </Route>
           <Route path="/register" element={<Register />} />
           <Route path="/account-created" element={<AccountCreated />} />
           <Route path="/login" element={<Login />} />
           <Route path="/password-recovery" element={<PasswordRecovery />} />
           <Route path="/reset-password" element={<ResetPassword />} />
           <Route path="/reset-confirmation" element={<ResetConfirmation />} />
-          <Route path="/starting" element={<MainScreen />} />
           {storyChapters.map((story, index) => (
             <Route key={story.id} path={`${story.path}/:page?`} element={<Game story={story} nextStory={storyChapters[index + 1]} />}>
               <Route path="inventory" element={<Inventory />} />

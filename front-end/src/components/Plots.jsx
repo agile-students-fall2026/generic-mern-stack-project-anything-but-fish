@@ -14,8 +14,7 @@ import "./Plots.css";
 export default function Plots() {
   const { user, loading, error, retry } = useAuth();
   const location = useLocation();
-  const preview = import.meta.env.MODE === "demo" && import.meta.env.VITE_ENABLE_MOCKS !== "false";
-  if (!preview && (loading || !user)) {
+  if (loading || !user) {
     return (
       <main className="plots" aria-label="Plots">
         <PlotsCanvas />
@@ -26,7 +25,7 @@ export default function Plots() {
       </main>
     );
   }
-  return <PlotsContents key={preview ? "demo" : user.id} />;
+  return <PlotsContents key={user.id} />;
 }
 
 function PlotsCanvas({ children }) {
@@ -166,7 +165,7 @@ function PlotsContents() {
                   <div className="plots__detail-copy">
                     <p className="plots__detail-category">{category.title}</p>
                     <h1 id="plots-detail-title" ref={detailHeadingRef} tabIndex={-1}>{entry.title}</h1>
-                    {story && <Link className="plots__replay" to={`${story.path}/1`}>Read chapter again</Link>}
+                    {story && <Link className="plots__replay" to={`${story.path}/1?replay=1`}>Read chapter again</Link>}
                     {story
                       ? story.entries.filter((line) => line.dialogue.trim()).map((line) => <p key={line.id}>{line.dialogue}</p>)
                       : entry.description.map((paragraph, index) => <p key={index}>{paragraph}</p>)}

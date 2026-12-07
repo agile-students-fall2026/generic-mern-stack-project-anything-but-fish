@@ -63,14 +63,28 @@ function createApp({ config = readConfig({}, { requireDatabase: false }), models
     });
   }
 
-  async function requirePlayerProfile(req, res, next) {
+  async function loadPlayerProfile(req, readOnly = false) {
     if (!models?.PlayerProfile || models.PlayerProfile.db.readyState !== 1) {
       throw new HttpError(503, "Player progress is unavailable. Check the server's database configuration.");
     }
     const user = await readAccount(req, { config, models });
     if (!user) throw new HttpError(401, "Please log in to access your game progress.");
     req.user = { id: user.id };
-    res.locals.playerProfile = await ensurePlayerProfile(models, user._id);
+    if (readOnly) {
+      return await models.PlayerProfile.findOne({ userId: user._id }).lean()
+        || { chapterProgress: [], inventory: [] };
+    }
+    return ensurePlayerProfile(models, user._id);
+  }
+
+  async function requirePlayerProfile(req, res, next) {
+    res.locals.playerProfile = await loadPlayerProfile(req);
+    next();
+  }
+
+  async function readPlayerProfile(req, res, next) {
+    // Browsing chapters and inventory must not create a new player's profile.
+    res.locals.playerProfile = await loadPlayerProfile(req, req.method === "GET" || req.method === "HEAD");
     next();
   }
 
@@ -114,9 +128,9 @@ function createApp({ config = readConfig({}, { requireDatabase: false }), models
   app.use("/api/game/characters", resolveChatPlayer, charactersRouter);
   app.use("/api/game/collections", requirePlayerProfile, collectionsRouter);
   app.use("/api/game/plots", requirePlayerProfile, plotsRouter);
-  app.use("/api/game/chapters", requirePlayerProfile, chaptersRouter);
+  app.use("/api/game/chapters", readPlayerProfile, chaptersRouter);
   app.use("/api/game/unlocks", requirePlayerProfile, unlocksRouter);
-  app.use("/api/game/inventory", requirePlayerProfile, inventoryRouter);
+  app.use("/api/game/inventory", readPlayerProfile, inventoryRouter);
   app.use("/api/game/chat", resolveChatPlayer, chatRouter);
   app.use("/api/game/settings", requirePlayerProfile, createSettingsRouter());
   app.use("/api/game/saves", requirePlayerProfile, savesRouter);
