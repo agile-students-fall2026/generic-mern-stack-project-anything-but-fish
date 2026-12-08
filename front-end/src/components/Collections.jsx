@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { Link, useLocation } from "react-router-dom";
+import CollectionsGuide from "./CollectionsGuide";
 import { useAuth } from "../auth/AuthContext";
 import { useGameData } from "../hooks/useGameData";
 import GameDataStatus from "./GameDataStatus";
@@ -32,24 +33,26 @@ export default function Collections() {
       </main>
     );
   }
-  return <CollectionsContents key={preview ? "demo" : user.id} />;
+  return <CollectionsContents key={preview ? "demo" : user.id} />;   // <-- restored
 }
 
-function CollectionsCanvas({ items = [], onSelect }) {
+function CollectionsCanvas({ items = [], onSelect, canvasRef, guideReady }) {   // <-- new props
   return (
-    <div className="collections__canvas">
+    <div className="collections__canvas" ref={canvasRef}>
       <div className="collections__artwork" aria-hidden="true">
         {[background, ...items.map((item) => photoArtwork[item.id]), redThread].map((image) => (
           <img key={image} className="collections__layer" src={image} alt="" width="1500" height="3249" draggable={false} />
         ))}
       </div>
-      {items.map((item) => (
+      {items.map((item, index) => (
         <button key={item.id} className={`collections__photo collections__photo--${item.id}`} type="button"
+          data-guide={index === 0 ? "photo" : undefined}
           aria-label={`View ${item.title}`} aria-haspopup="dialog" onClick={() => onSelect(item.id)} />
       ))}
       <Link className="collections__back" to="/starting" aria-label="Back to home">
         <img src={backIcon} alt="" width="152" height="152" draggable={false} />
       </Link>
+      {canvasRef && <CollectionsGuide ready={guideReady} canvasRef={canvasRef} />}
     </div>
   );
 }
@@ -60,6 +63,8 @@ function CollectionsContents() {
   const [selectedId, setSelectedId] = useState(null);
   const selectedItem = collectionItems.find((item) => item.id === selectedId);
   const dialogRef = useRef(null);
+  const canvasRef = useRef(null);
+  const guideReady = !loading && !error && collectionItems.length > 0;
 
   useEffect(() => {
     const dialog = dialogRef.current;
@@ -74,7 +79,7 @@ function CollectionsContents() {
 
   return (
     <main className="collections" aria-label="Collections">
-      <CollectionsCanvas items={collectionItems} onSelect={setSelectedId} />
+      <CollectionsCanvas items={collectionItems} onSelect={setSelectedId} canvasRef={canvasRef} guideReady={guideReady} />
 
       {(loading || error || collectionItems.length === 0) && (
         <div className="collections__status">
