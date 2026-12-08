@@ -201,3 +201,16 @@
   outline: 2px solid #fff;
   outline-offset: -3px;
 }
+
+.collections__guide {
+  position: absolute;
+  right: calc(95 / 1500 * 100%);
+  top: max(
+    calc(65 / 3249 * 100%),
+    calc((100% - 100svh) / 2 + max(8px, env(safe-area-inset-top)))
+  );
+  width: max(36px, calc(120 / 1500 * 100%));
+  aspect-ratio: 1;
+  padding: 0;
+  touch-action: manipulation;
+}

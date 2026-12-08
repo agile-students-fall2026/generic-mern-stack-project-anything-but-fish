@@ -8,3 +8,4 @@ export default function CollectionsGuide({ ready, canvasRef }) {
   return <OnboardingGuide ready={ready} canvasRef={canvasRef} steps={steps} seenKey="collectionsGuideSeen"
     triggerClassName="collections__guide" label="Collections guide" />;
 }
+
