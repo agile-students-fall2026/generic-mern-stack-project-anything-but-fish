@@ -1,0 +1,105 @@
+name: anything-but-fish
+
+services:
+  api:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      target: api
+
+    restart: unless-stopped
+    init: true
+
+    environment:
+      NODE_ENV: production
+      PORT: "8000"
+
+      MONGODB_URI: "${MONGODB_URI:?MONGODB_URI is required}"
+      MONGODB_DB_NAME: "${MONGODB_DB_NAME:-anything_but_fish}"
+
+      JWT_SECRET: "${JWT_SECRET:?JWT_SECRET is required}"
+
+      AUTH_SESSION_COOKIE: abf_session
+      AUTH_SESSION_TTL_SECONDS: "604800"
+      AUTH_COOKIE_SECURE: "true"
+      AUTH_COOKIE_SAME_SITE: lax
+
+      FRONTEND_ORIGIN: "https://${SITE_DOMAIN:?SITE_DOMAIN is required}"
+      TRUST_PROXY: "1"
+
+      OPENAI_API_KEY: "${OPENAI_API_KEY:?OPENAI_API_KEY is required}"
+      OPENAI_MODEL: "${OPENAI_MODEL:-gpt-5.4-mini}"
+
+    expose:
+      - "8000"
+
+    healthcheck:
+      test:
+        - CMD
+        - node
+        - -e
+        - >-
+          fetch('http://127.0.0.1:8000/api/health')
+          .then(async response => {
+            const data = await response.json();
+            if (!response.ok || data.status !== 'ok'
+            || data.authentication === 'unavailable') {
+              process.exit(1);
+            }
+          })
+          .catch(() => process.exit(1));
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
+
+    networks:
+      - application
+
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+  web:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      target: web
+      args:
+        APP_REVISION: "${APP_REVISION:-local}"
+
+    restart: unless-stopped
+
+    environment:
+      SITE_DOMAIN: "${SITE_DOMAIN:?SITE_DOMAIN is required}"
+
+    depends_on:
+      api:
+        condition: service_healthy
+
+    ports:
+      - "80:80"
+      - "443:443"
+
+    volumes:
+      - caddy_data:/data
+      - caddy_config:/config
+
+    networks:
+      - application
+
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+networks:
+  application:
+    driver: bridge
+
+volumes:
+  caddy_data:
+  caddy_config:
