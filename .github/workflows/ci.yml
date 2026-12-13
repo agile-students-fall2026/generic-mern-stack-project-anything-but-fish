@@ -70,22 +70,81 @@ jobs:
             -p 127.0.0.1:8080:80 \
             web
 
-      - name: Verify frontend routes
+      - name: Wait for frontend readiness
+        shell: bash
         run: |
-          curl --fail --silent --show-error \
-            --retry 10 --retry-connrefused --retry-delay 2 \
-            http://127.0.0.1:8080/ \
-            | grep -F 'id="root"'
+          set -euo pipefail
 
-          curl --fail --silent --show-error \
-            http://127.0.0.1:8080/chat/cislo \
-            | grep -F 'id="root"'
+          for attempt in {1..20}; do
+            echo "Checking frontend readiness ($attempt/20)"
 
-          curl --fail --silent --show-error \
-            http://127.0.0.1:8080/version.txt \
-            | grep -Fx "$APP_REVISION"
+            if status=$(curl \
+              --fail \
+              --silent \
+              --show-error \
+              --connect-timeout 2 \
+              --max-time 5 \
+              --output "$RUNNER_TEMP/home.html" \
+              --write-out '%{http_code}' \
+              http://127.0.0.1:8080/) \
+              && [[ "$status" == "200" ]]; then
+              echo "Frontend is ready."
+              exit 0
+            fi
+
+            sleep 1
+          done
+
+          echo "Frontend did not become ready."
+          exit 1
+
+      - name: Verify frontend routes
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          BASE_URL="http://127.0.0.1:8080"
+
+          fetch_route() {
+            local path="$1"
+            local output="$2"
+            local status
+
+            status=$(curl \
+              --fail \
+              --silent \
+              --show-error \
+              --connect-timeout 3 \
+              --max-time 10 \
+              --output "$output" \
+              --write-out '%{http_code}' \
+              "${BASE_URL}${path}")
+
+            if [[ "$status" != "200" ]]; then
+              echo "Unexpected HTTP status $status for $path"
+              return 1
+            fi
+          }
+
+          echo "Verifying homepage"
+          grep -Fq 'id="root"' "$RUNNER_TEMP/home.html"
+
+          echo "Verifying character chat route"
+          fetch_route "/chat/cislo" "$RUNNER_TEMP/chat.html"
+          grep -Fq 'id="root"' "$RUNNER_TEMP/chat.html"
+
+          echo "Verifying application revision"
+          fetch_route "/version.txt" "$RUNNER_TEMP/version.txt"
+          grep -Fxq "$APP_REVISION" "$RUNNER_TEMP/version.txt"
+
+          echo "All frontend checks passed."
+
+      - name: Show frontend container logs
+        if: failure()
+        run: |
+          docker ps -a --filter name=abf-web-check
+          docker logs --tail 100 abf-web-check || true
 
       - name: Remove preview container
         if: always()
         run: docker rm -f abf-web-check || true
-        
