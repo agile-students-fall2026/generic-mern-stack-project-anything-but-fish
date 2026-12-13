@@ -1,0 +1,91 @@
+name: Build and Test
+
+on:
+  push:
+    branches:
+      - "**"
+
+  pull_request:
+
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  backend-tests:
+    name: Backend Tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+
+      - name: Build test image
+        run: docker build --target test --tag abf-test:ci .
+
+      - name: Run backend tests and coverage
+        run: docker run --rm abf-test:ci
+
+  production-build:
+    name: Production Build
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    env:
+      SITE_DOMAIN: game.example.com
+      MONGODB_URI: ci-validation-only
+      JWT_SECRET: ci-validation-only
+      OPENAI_API_KEY: ci-validation-only
+      APP_REVISION: ${{ github.sha }}
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+
+      - name: Validate Docker Compose configuration
+        run: docker compose config --quiet
+
+      - name: Build frontend and backend images
+        run: docker compose build
+
+      - name: Validate Caddy configuration
+        run: |
+          docker compose run --rm --no-deps \
+            --entrypoint caddy web \
+            validate \
+            --config /etc/caddy/Caddyfile \
+            --adapter caddyfile
+
+      - name: Start frontend preview
+        run: |
+          docker compose run -d --no-deps \
+            --name abf-web-check \
+            -e SITE_DOMAIN=:80 \
+            -p 127.0.0.1:8080:80 \
+            web
+
+      - name: Verify frontend routes
+        run: |
+          curl --fail --silent --show-error \
+            --retry 10 --retry-connrefused --retry-delay 2 \
+            http://127.0.0.1:8080/ \
+            | grep -F 'id="root"'
+
+          curl --fail --silent --show-error \
+            http://127.0.0.1:8080/chat/cislo \
+            | grep -F 'id="root"'
+
+          curl --fail --silent --show-error \
+            http://127.0.0.1:8080/version.txt \
+            | grep -Fx "$APP_REVISION"
+
+      - name: Remove preview container
+        if: always()
+        run: docker rm -f abf-web-check || true
+        
