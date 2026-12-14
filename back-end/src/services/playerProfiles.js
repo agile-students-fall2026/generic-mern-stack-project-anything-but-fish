@@ -41,6 +41,7 @@ async function updatePlayerProfile(models, userId, mutate) {
   let profile = await ensurePlayerProfile(models, userId);
   for (let attempt = 0; attempt < 20; attempt += 1) {
     const before = Object.fromEntries(fields.map((field) => [field, profile[field] || []]));
+    before.resumeChapterId = profile.resumeChapterId ?? null;
     const draft = structuredClone(before);
     const result = mutate(draft);
     if (JSON.stringify(before) === JSON.stringify(draft)) return { profile, result };
