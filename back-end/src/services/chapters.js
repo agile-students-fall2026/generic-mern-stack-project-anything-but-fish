@@ -61,12 +61,37 @@ function chapterMenuFor(profile) {
     const { chapterId, ...progress } = progressFor(profile, chapter.id);
     return { id: chapterId, title: chapter.title, ...progress };
   });
+
+  // Resume only from an unlocked chapter and a previously reached entry.
+  const resume = summaries.find((chapter) => chapter.id === profile.resumeChapterId);
+
+  if (resume) {
+    const { entryIds } = getChapter(resume.id);
+    const lastIndex = entryIds.indexOf(resume.entryId);
+    const furthestIndex = entryIds.indexOf(resume.furthestEntryId);
+
+    if (lastIndex >= 0 && lastIndex <= furthestIndex) {
+      return {
+        chapters: summaries,
+        continue: {
+          chapterId: resume.id,
+          entryId: resume.entryId,
+        },
+      };
+    }
+  }
+
+  // Older profiles may not have a saved reading position.
   const latest = summaries.at(-1);
+  const { entryIds } = unlocked.at(-1);
+
   return {
     chapters: summaries,
     continue: {
       chapterId: latest.id,
-      entryId: latest.furthestEntryId ?? unlocked.at(-1).entryIds[0],
+      entryId: entryIds.includes(latest.furthestEntryId)
+        ? latest.furthestEntryId
+        : entryIds[0],
     },
   };
 }
@@ -134,6 +159,9 @@ async function recordProgress(models, userId, chapterId, entryId) {
       progress.lastEntryId = entryId;
       if (index > previousIndex) progress.furthestEntryId = entryId;
     }
+
+    draft.resumeChapterId = chapterId;
+
     const unlockedCharacters = applyChapterUnlocks(
       draft,
       chapter,
@@ -167,6 +195,12 @@ async function completeChapter(models, userId, chapterId) {
       }
       const alreadyCompleted = Boolean(progress.completedAt);
       progress.completedAt ||= new Date();
+
+      // First-time completion allows Continue to open the next chapter.
+      if (!alreadyCompleted && chapters.some((item) => item.prerequisiteId === chapterId)) {
+        draft.resumeChapterId = null;
+      }
+
       const unlockedCharacters = applyChapterUnlocks(draft, chapter, chapter.entryIds.length - 1, true);
       const awardedItems = [
         ...applyEntryRewards(draft, chapter, chapter.entryIds.length - 1),
