@@ -64,7 +64,7 @@ const sharedImages = [...new Set([
   ...itemAcquiredImages,
 ])];
 
-function StoryLoading({ completed, error, retry, total }) {
+function StoryLoading({ completed, error, retry, total, exitPath, exitLabel }) {
   return (
     <div className="game__loading">
       {error ? (
@@ -79,7 +79,7 @@ function StoryLoading({ completed, error, retry, total }) {
           <p className="game__loading-count">{completed} / {total}</p>
         </div>
       )}
-      <Link to="/starting">Back to home</Link>
+      <Link to={exitPath} replace>{exitLabel}</Link>
     </div>
   );
 }
@@ -101,7 +101,17 @@ export default function Game({ story, nextStory }) {
   const { user, loading } = useAuth();
   const { search } = useLocation();
   const replay = new URLSearchParams(search).get("replay") === "1";
-  return <GameReader key={`${story.id}:${user?.id ?? "guest"}:${replay}`} story={story} nextStory={nextStory} checkingSession={loading} progressEnabled={!loading && !!user} replay={replay} />;
+
+  return (
+    <GameReader
+      key={`${story.id}:${user?.id ?? "guest"}:${replay}`}
+      story={story}
+      nextStory={nextStory}
+      checkingSession={loading}
+      progressEnabled={!loading && !!user}
+      replay={replay}
+    />
+  );
 }
 
 function GameReader({ story, nextStory, checkingSession, progressEnabled, replay }) {
@@ -116,79 +126,245 @@ function GameReader({ story, nextStory, checkingSession, progressEnabled, replay
   const canvasRef = useRef(null);
   const pageNumber = Number(page);
   const entry = storyEntries[pageNumber - 1];
-  const modeSearch = replay ? "?replay=1" : "";
+
+  const fromChapters = !replay &&
+    new URLSearchParams(location.search).get("from") === "chapters";
+
+  const returnToChapters = replay || fromChapters;
+  const modeSearch = replay ? "?replay=1" : fromChapters ? "?from=chapters" : "";
+  const exitPath = returnToChapters ? "/play/chapters" : "/starting";
+  const exitLabel = returnToChapters ? "Back to chapter select" : "Back to home";
+
   const pagePath = (number) => `${gamePath}/${number}${modeSearch}`;
+
   const gameImages = useMemo(() => [...new Set([
     ...storyEntries.map(({ background }) => background.src),
     ...sharedImages,
   ])], [storyEntries]);
+
   const preload = usePreloadedImages(gameImages);
   const chapter = useChapterProgress(chapterId, progressEnabled, { readOnly: replay });
   const rewardNotification = chapter.rewardNotifications[0];
+
   const [sceneReady, setSceneReady] = useState(false);
   const [displayedScene, setDisplayedScene] = useState(null);
   const [sceneError, setSceneError] = useState(false);
   const [sceneAttempt, setSceneAttempt] = useState(0);
+  const [exitKey, setExitKey] = useState(null);
+
   const handleSceneReady = useCallback(() => {
     setSceneReady(true);
     setDisplayedScene(entry?.background.src);
     setSceneError(false);
   }, [entry?.background.src]);
+
   const handleSceneError = useCallback(() => setSceneError(true), []);
+
   const savedPage = getEntryPage(storyEntries, chapter.progress?.entryId ?? null);
-  const furthestPage = chapter.progress?.furthestEntryId == null ? 0 : getEntryPage(storyEntries, chapter.progress.furthestEntryId);
-  const unavailableEntry = !replay && progressEnabled && chapter.progress && (savedPage === null || furthestPage === null);
-  const lockedPage = !replay && progressEnabled && chapter.progress && !unavailableEntry && pageNumber > furthestPage + 1;
+
+  const furthestPage = chapter.progress?.furthestEntryId == null
+    ? 0
+    : getEntryPage(storyEntries, chapter.progress.furthestEntryId);
+
+  const unavailableEntry = !replay && progressEnabled && chapter.progress &&
+    (savedPage === null || furthestPage === null);
+
+  const lockedPage = !replay && progressEnabled && chapter.progress &&
+    !unavailableEntry && pageNumber > furthestPage + 1;
+
   const guestLocked = (replay || chapterId !== firstStory.id) && !progressEnabled;
   const updating = chapter.saving || chapter.completing;
-  const progressPending = !replay && progressEnabled && (chapter.loading || updating || !!chapter.error || chapter.progress?.entryId !== entry?.id);
+  const reading = Boolean(storyRoute) && !replay && progressEnabled;
+
+  const progressPending = reading && (
+    chapter.loading ||
+    updating ||
+    !!chapter.firstSavePending ||
+    !!chapter.error ||
+    chapter.progress?.entryId !== entry?.id
+  );
+
+  const waitingToExit = reading &&
+    exitKey === location.key &&
+    !chapter.error &&
+    !sceneError;
 
   useEffect(() => {
-    if (!entry || checkingSession || chapter.loading || lockedPage || unavailableEntry) setDisplayedScene(null);
+    if (!entry || checkingSession || chapter.loading || lockedPage || unavailableEntry) {
+      setDisplayedScene(null);
+    }
   }, [entry?.id, checkingSession, chapter.loading, lockedPage, unavailableEntry]);
 
+  // Record only the visible story page.
   useEffect(() => {
-    if (!replay && entry && displayedScene === entry.background.src && !sceneError && preload.ready && !checkingSession && !chapter.loading && !lockedPage && !unavailableEntry && !guestLocked) {
+    if (
+      reading &&
+      entry &&
+      displayedScene === entry.background.src &&
+      !sceneError &&
+      preload.ready &&
+      !checkingSession &&
+      !chapter.loading &&
+      !chapter.error &&
+      !lockedPage &&
+      !unavailableEntry &&
+      !guestLocked
+    ) {
       chapter.recordEntry(entry.id);
     }
-  }, [replay, entry?.id, displayedScene, sceneError, preload.ready, checkingSession, chapter.loading, chapter.recordEntry, lockedPage, unavailableEntry, guestLocked]);
+  }, [
+    reading,
+    entry,
+    displayedScene,
+    sceneError,
+    preload.ready,
+    checkingSession,
+    chapter.loading,
+    chapter.error,
+    chapter.recordEntry,
+    lockedPage,
+    unavailableEntry,
+    guestLocked,
+  ]);
+
+  // Cancel a pending exit if navigation or a failed save changes the context.
+  useEffect(() => {
+    if (
+      exitKey !== null &&
+      (
+        exitKey !== location.key ||
+        chapter.error ||
+        sceneError ||
+        !reading
+      )
+    ) {
+      setExitKey(null);
+    }
+  }, [exitKey, location.key, chapter.error, sceneError, reading]);
+
+  function requestExit() {
+    if (chapter.error) {
+      const leave = window.confirm(
+        "Your latest progress could not be saved. Leave anyway?",
+      );
+
+      if (!leave) {
+        setExitKey(null);
+        return;
+      }
+    } else if (progressPending) {
+      setExitKey(location.key);
+      return;
+    }
+
+    navigate(exitPath, { replace: returnToChapters });
+  }
 
   function resumeProgress() {
+    setExitKey(null);
     chapter.resume();
     navigate(pagePath(savedPage ?? 1), { replace: true });
   }
 
   const chapterLocked = guestLocked || chapter.error?.status === 403;
 
-  if (checkingSession || chapter.loading || chapterLocked || unavailableEntry || lockedPage || chapter.error?.action === "read") {
+  if (
+    checkingSession ||
+    chapter.loading ||
+    chapterLocked ||
+    unavailableEntry ||
+    lockedPage ||
+    chapter.error?.action === "read"
+  ) {
     return (
       <main className="game" aria-label="Story">
         <div className="game__loading">
-          {checkingSession || chapter.loading ? <p role="status">Loading your chapter progress…</p> : (
+          {checkingSession || chapter.loading ? (
+            <p role="status">Loading your chapter progress…</p>
+          ) : (
             <>
-              <p role="alert">{chapter.error?.message || (guestLocked ? (replay ? "Log in to replay your unlocked chapters." : "Log in and complete An Ancient Gold Coin to unlock this chapter.") : unavailableEntry
-                ? "Your saved story entry is unavailable in this version."
-                : "Continue from your saved progress before opening this part of the chapter.")}</p>
-              {chapter.error && !chapterLocked && <button type="button" onClick={chapter.retry}>Retry</button>}
-              {guestLocked && <Link to="/login" state={{ from: location.pathname + modeSearch }}>Log in</Link>}
-              {chapterLocked && <Link to={replay ? "/play/chapters" : firstStory.path}>{replay ? "Back to chapter select" : "Open the first chapter"}</Link>}
-              {lockedPage && <button type="button" onClick={resumeProgress}>Resume saved progress</button>}
+              <p role="alert">
+                {chapter.error?.message || (
+                  guestLocked
+                    ? replay
+                      ? "Log in to replay your unlocked chapters."
+                      : "Log in and complete An Ancient Gold Coin to unlock this chapter."
+                    : unavailableEntry
+                      ? "Your saved story entry is unavailable in this version."
+                      : "Continue from your saved progress before opening this part of the chapter."
+                )}
+              </p>
+
+              {chapter.error && !chapterLocked && (
+                <button type="button" onClick={chapter.retry}>
+                  Retry
+                </button>
+              )}
+
+              {guestLocked && (
+                <Link
+                  to="/login"
+                  state={{ from: location.pathname + modeSearch }}
+                >
+                  Log in
+                </Link>
+              )}
+
+              {chapterLocked && !returnToChapters && (
+                <Link to={firstStory.path}>
+                  Open the first chapter
+                </Link>
+              )}
+
+              {lockedPage && (
+                <button type="button" onClick={resumeProgress}>
+                  Resume saved progress
+                </button>
+              )}
             </>
           )}
-          <Link to="/starting">Back to home</Link>
+
+          <Link to={exitPath} replace>
+            {exitLabel}
+          </Link>
         </div>
       </main>
     );
   }
 
-  if (!replay && page === undefined && nextStory && chapter.progress?.completedAt && !location.state?.openInventory) {
+  if (
+    !replay &&
+    !fromChapters &&
+    page === undefined &&
+    nextStory &&
+    chapter.progress?.completedAt &&
+    !location.state?.openInventory
+  ) {
     return <Navigate to={nextStory.path} replace />;
   }
-  if (page === undefined) return <Navigate to={`${gamePath}/${replay ? 1 : savedPage ?? 1}${location.state?.openInventory ? "/inventory" : ""}${modeSearch}`} replace />;
-  if (!/^[1-9]\d*$/.test(page ?? "") || pageNumber > storyEntries.length) {
-    return <Navigate to={replay ? pagePath(1) : gamePath} replace />;
+
+  if (page === undefined) {
+    const startPage = returnToChapters ? 1 : savedPage ?? 1;
+    const inventoryPath = location.state?.openInventory ? "/inventory" : "";
+
+    return (
+      <Navigate
+        to={`${gamePath}/${startPage}${inventoryPath}${modeSearch}`}
+        replace
+      />
+    );
   }
-  // A replay may change preferences, but must not save or load story progress.
+
+  if (!/^[1-9]\d*$/.test(page ?? "") || pageNumber > storyEntries.length) {
+    return (
+      <Navigate
+        to={returnToChapters ? pagePath(1) : gamePath}
+        replace
+      />
+    );
+  }
+
+  // Archive replays remain read-only.
   if (replay && savesRoute) {
     return <Navigate to={pagePath(pageNumber)} replace />;
   }
@@ -196,7 +372,10 @@ function GameReader({ story, nextStory, checkingSession, progressEnabled, replay
   const { background, camera, speaker } = entry;
   const dialogue = getStoryText(chapterId, entry, language);
   const dialogueText = dialogue?.trim() ? dialogue : "...";
-  const speakerPortrait = Object.hasOwn(speakerPortraits, speaker) ? speakerPortraits[speaker] : null;
+
+  const speakerPortrait = Object.hasOwn(speakerPortraits, speaker)
+    ? speakerPortraits[speaker]
+    : null;
 
   function closeModal() {
     if (location.state?.overlay) navigate(-1);
@@ -211,19 +390,63 @@ function GameReader({ story, nextStory, checkingSession, progressEnabled, replay
   if (!preload.ready) {
     return (
       <main className="game" aria-label="Story" aria-busy={!preload.error}>
-        <StoryLoading {...preload} total={gameImages.length} />
+        <StoryLoading
+          {...preload}
+          total={gameImages.length}
+          exitPath={exitPath}
+          exitLabel={exitLabel}
+        />
       </main>
     );
   }
 
+  if (waitingToExit && !progressPending) {
+    return <Navigate to={exitPath} replace />;
+  }
+
+  const canvasBlocked = !sceneReady || sceneError || waitingToExit;
+
   return (
-    <main className="game" aria-label="Story" aria-busy={!sceneReady}>
+    <main
+      className="game"
+      aria-label="Story"
+      aria-busy={!sceneReady || waitingToExit}
+    >
       {(!sceneReady || sceneError) && (
-        <StoryLoading {...preload} total={gameImages.length} error={sceneError} retry={retryScene} />
+        <StoryLoading
+          {...preload}
+          total={gameImages.length}
+          error={sceneError}
+          retry={retryScene}
+          exitPath={exitPath}
+          exitLabel={exitLabel}
+        />
       )}
-      <div ref={canvasRef} className="game__canvas" inert={!sceneReady || sceneError} aria-hidden={!sceneReady || sceneError}>
-        {backgroundLayers.map((src) => <ArtworkLayer key={src} src={src} />)}
-        <div className="game__scene-mask" data-guide="scene" aria-hidden="true">
+
+      {waitingToExit && (
+        <div className="game__loading">
+          <p role="status">Saving progress…</p>
+          <button type="button" onClick={() => setExitKey(null)}>
+            Stay here
+          </button>
+        </div>
+      )}
+
+      <div
+        ref={canvasRef}
+        className="game__canvas"
+        inert={canvasBlocked}
+        aria-hidden={canvasBlocked}
+      >
+        {backgroundLayers.map((src) => (
+          <ArtworkLayer key={src} src={src} />
+        ))}
+
+        <div
+          className="game__scene-mask"
+          data-guide="scene"
+          aria-hidden="true"
+        >
           <StoryScene
             background={background}
             camera={camera}
@@ -232,13 +455,21 @@ function GameReader({ story, nextStory, checkingSession, progressEnabled, replay
             attempt={sceneAttempt}
           />
         </div>
+
         <div className="game__top-art" aria-hidden="true">
           <ArtworkLayer src={clipboardClip} />
-          <ArtworkLayer src={fishingHook} className="game__line-top" />
+          <ArtworkLayer
+            src={fishingHook}
+            className="game__line-top"
+          />
           <ArtworkLayer src={paperclip} />
         </div>
+
         <div className="game__bottom-art">
-          {foregroundLayers.map((src) => <ArtworkLayer key={src} src={src} />)}
+          {foregroundLayers.map((src) => (
+            <ArtworkLayer key={src} src={src} />
+          ))}
+
           {speakerPortrait ? (
             <img
               className="game__portrait"
@@ -248,78 +479,230 @@ function GameReader({ story, nextStory, checkingSession, progressEnabled, replay
               height="517"
               draggable={false}
             />
-          ) : <ArtworkLayer src={portrait} />}
+          ) : (
+            <ArtworkLayer src={portrait} />
+          )}
+
           <ArtworkLayer src={radio} />
-          <p className="game__dialogue" aria-live="polite" aria-atomic="true">
-            <span className="game__dialogue-shadow" aria-hidden="true">{dialogueText}</span>
-            <span className="game__dialogue-text">{dialogueText}</span>
+
+          <p
+            className="game__dialogue"
+            aria-live="polite"
+            aria-atomic="true"
+          >
+            <span className="game__dialogue-shadow" aria-hidden="true">
+              {dialogueText}
+            </span>
+            <span className="game__dialogue-text">
+              {dialogueText}
+            </span>
           </p>
-          <ArtworkLayer src={fishingHook} className="game__line-bottom" />
-          {!replay && <>
-            <Link className="game__hook" data-guide="saves" to="save-load" state={{ overlay: true }} aria-label="Save and load" aria-haspopup="dialog" title="Save / Load" />
-            <span className="game__hook-highlight" aria-hidden="true" />
-          </>}
+
+          <ArtworkLayer
+            src={fishingHook}
+            className="game__line-bottom"
+          />
+
+          {!replay && (
+            <>
+              <Link
+                className="game__hook"
+                data-guide="saves"
+                to={{ pathname: "save-load", search: modeSearch }}
+                state={{ overlay: true }}
+                aria-label="Save and load"
+                aria-haspopup="dialog"
+                title="Save / Load"
+              />
+              <span className="game__hook-highlight" aria-hidden="true" />
+            </>
+          )}
+
           <button
             className="game__page-button game__page-button--previous"
             type="button"
             aria-label="Previous dialogue"
             disabled={pageNumber === 1 || progressPending}
-            onClick={() => navigate(pagePath(pageNumber - 1))}
+            onClick={() =>
+              navigate(pagePath(pageNumber - 1), {
+                replace: fromChapters,
+              })
+            }
           />
+
           <button
             className="game__page-button game__page-button--next"
             data-guide="radio"
             type="button"
             aria-label="Next dialogue"
             disabled={pageNumber === storyEntries.length || progressPending}
-            onClick={() => navigate(pagePath(pageNumber + 1))}
+            onClick={() =>
+              navigate(pagePath(pageNumber + 1), {
+                replace: fromChapters,
+              })
+            }
           />
         </div>
+
         <nav className="game__tools" aria-label="Story options">
-          <Link className="game__tool" to={replay ? "/play/chapters" : "/starting"} aria-label={replay ? "Back to chapter select" : "Back to home"}>
-            <img src={homeIcon} alt="" width="152" height="152" draggable={false} />
+          <button
+            className="game__tool"
+            type="button"
+            onClick={requestExit}
+            aria-label={exitLabel}
+          >
+            <img
+              src={homeIcon}
+              alt=""
+              width="152"
+              height="152"
+              draggable={false}
+            />
+          </button>
+
+          <Link
+            className="game__tool"
+            data-guide="inventory"
+            to={{ pathname: "inventory", search: modeSearch }}
+            state={{ overlay: true }}
+            aria-label="Inventory"
+            aria-haspopup="dialog"
+          >
+            <img
+              src={inventoryIcon}
+              alt=""
+              width="152"
+              height="152"
+              draggable={false}
+            />
           </Link>
-          <Link className="game__tool" data-guide="inventory" to={{ pathname: "inventory", search: modeSearch }} state={{ overlay: true }} aria-label="Inventory" aria-haspopup="dialog">
-            <img src={inventoryIcon} alt="" width="152" height="152" draggable={false} />
+
+          <Link
+            className="game__tool"
+            data-guide="settings"
+            to={{ pathname: "settings", search: modeSearch }}
+            state={{ overlay: true }}
+            aria-label="Settings"
+            aria-haspopup="dialog"
+          >
+            <img
+              src={settingsIcon}
+              alt=""
+              width="152"
+              height="152"
+              draggable={false}
+            />
           </Link>
-          <Link className="game__tool" data-guide="settings" to={{ pathname: "settings", search: modeSearch }} state={{ overlay: true }} aria-label="Settings" aria-haspopup="dialog">
-            <img src={settingsIcon} alt="" width="152" height="152" draggable={false} />
-          </Link>
-          <StoryGuide ready={sceneReady && !sceneError && !!storyRoute} replay={replay} canvasRef={canvasRef} />
+
+          <StoryGuide
+            ready={sceneReady && !sceneError && !!storyRoute && !waitingToExit}
+            replay={replay}
+            canvasRef={canvasRef}
+          />
         </nav>
-        {!replay && rewardNotification && (rewardNotification.character ? (
-          <CharacterUnlocked key={rewardNotification.id} characterId={rewardNotification.character.name} name={rewardNotification.character.displayName}
-            avatar={unlockAvatars[rewardNotification.character.name]} onDismiss={chapter.dismissReward} />
-        ) : (
-          <ItemRewardNotifications key={rewardNotification.id} rewards={rewardNotification.items}
-            onComplete={chapter.dismissReward} />
-        ))}
+
+        {!replay && rewardNotification && (
+          rewardNotification.character ? (
+            <CharacterUnlocked
+              key={rewardNotification.id}
+              characterId={rewardNotification.character.name}
+              name={rewardNotification.character.displayName}
+              avatar={unlockAvatars[rewardNotification.character.name]}
+              onDismiss={chapter.dismissReward}
+            />
+          ) : (
+            <ItemRewardNotifications
+              key={rewardNotification.id}
+              rewards={rewardNotification.items}
+              onComplete={chapter.dismissReward}
+            />
+          )
+        )}
+
         <aside className="game__progress" aria-label="Chapter progress">
           <p className="game__chapter-title">{chapterTitle}</p>
-          <p className="game__page-count">Page {pageNumber} of {storyEntries.length}</p>
+
+          <p className="game__page-count">
+            Page {pageNumber} of {storyEntries.length}
+          </p>
+
           <div aria-live="polite">
             {chapter.error ? (
               <>
                 <p role="alert">{chapter.error.message}</p>
-                <button type="button" onClick={chapter.retry}>Retry</button>
-                {chapter.error.status === 409 && <button type="button" onClick={resumeProgress}>Resume saved progress</button>}
-                {chapter.error.status === 401 && <Link to="/login" state={{ from: location.pathname }}>Log in</Link>}
+
+                <button type="button" onClick={chapter.retry}>
+                  Retry
+                </button>
+
+                {chapter.error.status === 409 && (
+                  <button type="button" onClick={resumeProgress}>
+                    Resume saved progress
+                  </button>
+                )}
+
+                {chapter.error.status === 401 && (
+                  <Link
+                    to="/login"
+                    state={{ from: location.pathname + modeSearch }}
+                  >
+                    Log in
+                  </Link>
+                )}
               </>
             ) : replay ? (
-              pageNumber === storyEntries.length && <Link className="game__continue" to="/play/chapters">Back to chapter select</Link>
-            ) : updating ? <p>{chapter.completing ? "Completing chapter…" : "Saving progress…"}</p>
-              : pageNumber === storyEntries.length && (
-                progressEnabled ? chapter.progress?.completedAt ? (
+              pageNumber === storyEntries.length && (
+                <Link className="game__continue" to="/play/chapters">
+                  Back to chapter select
+                </Link>
+              )
+            ) : updating ? (
+              <p>
+                {chapter.completing
+                  ? "Completing chapter…"
+                  : "Saving progress…"}
+              </p>
+            ) : pageNumber === storyEntries.length && (
+              progressEnabled ? (
+                chapter.progress?.completedAt ? (
                   <>
-                    <p>{chapter.completion?.awardedItems.length ? "Chapter complete. Your reward is in your inventory." : "Chapter completed."}</p>
-                    {nextStory && <Link className="game__continue" to={nextStory.path}>Continue to next chapter</Link>}
+                    <p>
+                      {chapter.completion?.awardedItems.length
+                        ? "Chapter complete. Your reward is in your inventory."
+                        : "Chapter completed."}
+                    </p>
+
+                    {nextStory && !progressPending && (
+                      <Link className="game__continue" to={nextStory.path}>
+                        Continue to next chapter
+                      </Link>
+                    )}
                   </>
-                ) : <button type="button" disabled={progressPending} onClick={chapter.finish}>Finish chapter</button>
-                  : <p><Link to="/login" state={{ from: location.pathname }}>Log in</Link>{" "}to complete the chapter and receive its reward.</p>
-              )}
+                ) : (
+                  <button
+                    type="button"
+                    disabled={progressPending}
+                    onClick={chapter.finish}
+                  >
+                    Finish chapter
+                  </button>
+                )
+              ) : (
+                <p>
+                  <Link
+                    to="/login"
+                    state={{ from: location.pathname + modeSearch }}
+                  >
+                    Log in
+                  </Link>{" "}
+                  to complete the chapter and receive its reward.
+                </p>
+              )
+            )}
           </div>
         </aside>
       </div>
+
       <Outlet context={{ closeModal, page: pageNumber, chapterTitle }} />
     </main>
   );
