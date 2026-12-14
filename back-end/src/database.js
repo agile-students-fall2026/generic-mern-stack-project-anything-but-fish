@@ -90,6 +90,7 @@ function createModels(connection) {
     characterProgress: { type: [characterProgressSchema], default: [] },
     storyUnlocks: { type: [storyUnlockSchema], default: [] },
     chapterProgress: { type: [chapterProgressSchema], default: [] },
+    resumeChapterId: { type: String, enum: [...storedChapterIds, null], default: null },
     rewardClaims: { type: [rewardClaimSchema], default: [] },
     settings: { type: settingsSchema, default: () => ({ ...defaultSettings }) },
     storyGuideSeen: { type: Boolean, default: false },
