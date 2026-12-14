@@ -27,7 +27,7 @@ export default function GameMenu({ chapterSelect = false }) {
     );
   }
 
-  return <GameMenuContents key={user.id} chapterSelect={chapterSelect} heading={heading} footer={footer} camera={camera} />;
+  return <GameMenuContents key={`${user.id}:${chapterSelect}`} chapterSelect={chapterSelect} heading={heading} footer={footer} camera={camera} />;
 }
 
 function GameMenuContents({ chapterSelect, heading, footer, camera }) {
@@ -62,7 +62,7 @@ function GameMenuContents({ chapterSelect, heading, footer, camera }) {
   const menuItems = chapterSelect
     ? (data?.chapters ?? []).map((chapter) => {
       const story = storyChapters.find((item) => item.id === chapter.id);
-      return { label: chapter.title, path: story && `${story.path}/1?replay=1`, disabled: !story };
+      return { label: chapter.title, path: story && `${story.path}/1?from=chapters`, disabled: !story };
     })
     : [
       { label: "Continue", path: resumePage ? `${resumeStory.path}/${resumePage}` : null, disabled: !resumePage },
