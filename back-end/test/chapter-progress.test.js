@@ -211,6 +211,145 @@ describe("MongoDB chapter progress and rewards", function () {
     expect((await stored(user)).storyUnlocks.map((entry) => entry.factId)).to.have.members(chapter.factIds);
   });
 
+  const secondChapter = getChapter("the-white-bench");
+  const secondProgressPath = `/api/game/chapters/${secondChapter.id}/progress`;
+
+  async function expectContinue(cookie, expectedChapterId, entryId) {
+    const freshApp = createApp({ config, models, logger });
+    const { body } = await get(cookie, "/api/game/chapters", freshApp).expect(200);
+    expect(body.continue).to.deep.equal({ chapterId: expectedChapterId, entryId });
+  }
+
+  it("opens the next chapter on first completion and preserves the bookmark on retries", async () => {
+    const { user, cookie } = await player();
+    await seedFinalEntry(user);
+    await advance(cookie, chapter.entryIds.at(-1)).expect(200);
+    expect((await stored(user)).resumeChapterId).to.equal(chapterId);
+
+    await post(cookie, completePath).expect(200);
+    expect((await stored(user)).resumeChapterId).to.equal(null);
+    await expectContinue(cookie, secondChapter.id, 2001);
+
+    await post(cookie, secondProgressPath, { entryId: 2001 }).expect(200);
+    const before = await stored(user);
+    expect(before.resumeChapterId).to.equal(secondChapter.id);
+
+    const retry = await post(cookie, completePath).expect(200);
+    expect(retry.body.alreadyCompleted).to.equal(true);
+    expect(retry.body.awardedItems).to.deep.equal([]);
+    expect(await stored(user)).to.deep.equal(before);
+  });
+
+  it("resumes chapter one at page four after reading chapter two and recreating the app", async () => {
+    const { user, cookie } = await player();
+    await seedFinalEntry(user);
+    await post(cookie, completePath).expect(200);
+
+    for (const entryId of [2001, 2041]) {
+      await post(cookie, secondProgressPath, { entryId }).expect(200);
+    }
+
+    await request(app).put("/api/game/saves/slot-1").set("Cookie", cookie)
+      .send({ chapterTitle: secondChapter.title, page: 2 }).expect(200);
+
+    const before = await stored(user);
+    expect(before.resumeChapterId).to.equal(secondChapter.id);
+    expect(before.saveSlots).to.have.length(1);
+    await expectContinue(cookie, secondChapter.id, 2041);
+
+    for (const entryId of [1001, 1002, 1003, 1004]) {
+      await advance(cookie, entryId).expect(200);
+    }
+
+    await expectContinue(cookie, chapterId, 1004);
+
+    const after = await stored(user);
+
+    expect(after.resumeChapterId).to.equal(chapterId);
+
+    expect(after.chapterProgress).to.deep.equal(before.chapterProgress.map((entry) =>
+      entry.chapterId === chapterId ? { ...entry, lastEntryId: 1004 } : entry,
+    ));
+
+    for (const field of ["inventory", "rewardClaims", "characterProgress", "storyUnlocks", "saveSlots"]) {
+      expect(after[field], field).to.deep.equal(before[field]);
+    }
+  });
+
+  it("switches chapters when the reopened page matches its previous entry", async () => {
+    const { user, cookie } = await player();
+
+    await seedFinalEntry(user);
+    await post(cookie, completePath).expect(200);
+    await advance(cookie, 1004).expect(200);
+    await post(cookie, secondProgressPath, { entryId: 2001 }).expect(200);
+
+    const before = await stored(user);
+    expect(before.resumeChapterId).to.equal(secondChapter.id);
+
+    await advance(cookie, 1004).expect(200);
+
+    const after = await stored(user);
+    expect(after.resumeChapterId).to.equal(chapterId);
+    expect(after.chapterProgress).to.deep.equal(before.chapterProgress);
+
+    await expectContinue(cookie, chapterId, 1004);
+
+    await advance(cookie, 1004).expect(200);
+    expect((await stored(user)).gameRevision).to.equal(after.gameRevision);
+  });
+
+  it("restores an earlier page on a legacy profile without losing discoveries", async () => {
+    const { user, cookie } = await player();
+
+    for (const entryId of [1001, 1002, 1003, 1004, 1005]) {
+      await advance(cookie, entryId).expect(200);
+    }
+
+    await models.PlayerProfile.updateOne(
+      { userId: user._id },
+      { $unset: { resumeChapterId: 1 } },
+    );
+
+    const before = await stored(user);
+
+    expect(before).not.to.have.property("resumeChapterId");
+    expect(before.storyUnlocks.map((entry) => entry.factId))
+      .to.include("ancient-gold-coin-first-assignment");
+
+    await expectContinue(cookie, chapterId, 1005);
+    expect(await stored(user)).to.deep.equal(before);
+
+    await advance(cookie, 1003).expect(200);
+    await expectContinue(cookie, chapterId, 1003);
+
+    const after = await stored(user);
+
+    expect(after.resumeChapterId).to.equal(chapterId);
+    expect(after.chapterProgress[0].furthestEntryId).to.equal(1005);
+    expect(after.storyUnlocks).to.deep.equal(before.storyUnlocks);
+  });
+
+  it("keeps reading positions separate between accounts", async () => {
+    const first = await player("reader-one@example.com");
+    const second = await player("reader-two@example.com");
+
+    await advance(first.cookie, 1001).expect(200);
+    await advance(first.cookie, 1002).expect(200);
+
+    const before = await stored(first.user);
+
+    await seedFinalEntry(second.user);
+    await post(second.cookie, completePath).expect(200);
+    await post(second.cookie, secondProgressPath, { entryId: 2001 }).expect(200);
+
+    await expectContinue(first.cookie, chapterId, 1002);
+    await expectContinue(second.cookie, secondChapter.id, 2001);
+
+    expect(await stored(first.user)).to.deep.equal(before);
+    expect((await stored(second.user)).resumeChapterId).to.equal(secondChapter.id);
+  });
+
   it("unlocks the second chapter only after the first is completed and tracks it separately", async () => {
     const { user, cookie } = await player();
     const followUp = getChapter("the-white-bench");
