@@ -244,18 +244,6 @@
   font-size: clamp(16px, 4.2cqw, 20px);
 }
 
-.main-screen__account {
-  position: absolute;
-  top: max(12px, env(safe-area-inset-top));
-  left: max(12px, env(safe-area-inset-left));
-  max-width: calc(100% - 24px);
-  padding: 8px 12px;
-  background: #000c;
-  color: #d0d7d2;
-  font: 600 14px / 1.4 "Chakra Petch", sans-serif;
-  overflow-wrap: anywhere;
-}
-
 .main-screen__guide {
   position: absolute;
   right: 6%;
@@ -266,21 +254,47 @@
   padding: 0;
 }
 
-.main-screen__account p {
-  margin: 0 0 4px;
+.main-screen__auth {
+  position: absolute;
+  right: calc(6% + 52px);
+  bottom: max(3%, calc((100% - 100svh) / 2 + 16px));
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  color: #d0d7d2;
+  font: 600 16px / 1.4 "Chakra Petch", sans-serif;
+  text-shadow: 0 1px 3px #000;
 }
 
-.main-screen__account button {
-  padding: 2px 0;
+.main-screen__auth p {
+  max-width: 60cqw;
+  margin: 0 0 4px;
+  font-size: 13px;
+  text-align: right;
+}
+
+.main-screen__auth button {
+  height: 40px;
+  padding: 0 4px;
   border: 0;
   background: transparent;
   color: inherit;
   font: inherit;
   text-decoration: underline;
+  text-underline-offset: 0.2em;
   cursor: pointer;
+  touch-action: manipulation;
 }
 
-.main-screen__account button:disabled {
+.main-screen__auth button:hover {
+  color: #fff;
+}
+
+.main-screen__auth button:focus-visible {
+  outline: 2px solid #d0d7d2;
+  outline-offset: 3px;
+}
+
+.main-screen__auth button:disabled {
   cursor: wait;
 }
-
