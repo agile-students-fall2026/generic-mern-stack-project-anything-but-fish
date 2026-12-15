@@ -5,15 +5,40 @@ const { characters } = require("../characters/profiles");
 const { inventoryCapacity, itemCatalog } = require("./data/items");
 const { chapters } = require("./data/chapters");
 const { defaultSettings, languages } = require("./data/settings");
+const { securityQuestionIds } = require("./data/securityQuestions");
 
 function createModels(connection) {
   const { Schema } = mongoose;
   // Retired placeholder records remain valid without counting as new story progress.
   const storedChapterIds = [...chapters.map((chapter) => chapter.id), "the-quiet-shore"];
+  const securityAnswerSchema = new Schema({
+    questionId: { type: String, required: true, enum: securityQuestionIds },
+    // Answers are hashed like passwords: they unlock a password reset.
+    answerHash: { type: String, required: true },
+  }, { _id: false });
+
   const userSchema = new Schema({
     email: { type: String, required: true, lowercase: true, trim: true, maxlength: 254, unique: true },
     passwordHash: { type: String, required: true, select: false },
     authVersion: { type: Number, default: 0, select: false },
+    securityAnswers: {
+      type: [securityAnswerSchema],
+      default: undefined,
+      select: false,
+      validate: {
+        validator: (answers) => answers.length === securityQuestionIds.length
+          && new Set(answers.map((answer) => answer.questionId)).size === answers.length,
+        message: "Answer every security question exactly once.",
+      },
+    },
+    securityRecovery: {
+      type: new Schema({
+        failedAttempts: { type: Number, default: 0, min: 0 },
+        lockedUntil: { type: Date, default: null },
+      }, { _id: false }),
+      default: () => ({}),
+      select: false,
+    },
   }, { timestamps: true, versionKey: false });
 
   const sessionSchema = new Schema({
