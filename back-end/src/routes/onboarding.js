@@ -4,7 +4,7 @@ const { Router, json } = require("express");
 const { HttpError } = require("./auth");
 
 const router = Router();
-const guideFields = ["storyGuideSeen", "mainMenuGuideSeen"];
+const guideFields = ["storyGuideSeen", "mainMenuGuideSeen", "collectionsGuideSeen"];
 const guideState = (profile) => Object.fromEntries(guideFields.map((field) => [field, profile[field] === true]));
 
 router.get("/", (_req, res) => {
@@ -18,7 +18,7 @@ router.patch("/", (req, _res, next) => {
   const fields = Object.keys(req.body || {});
   if (!req.body || typeof req.body !== "object" || Array.isArray(req.body) || !fields.length
     || fields.some((field) => !guideFields.includes(field) || req.body[field] !== true)) {
-    throw new HttpError(400, "Provide storyGuideSeen or mainMenuGuideSeen set to true.");
+    throw new HttpError(400, "Provide storyGuideSeen, mainMenuGuideSeen or collectionsGuideSeen set to true.");
   }
   let profile = res.locals.playerProfile;
   const updates = Object.fromEntries(fields.filter((field) => profile[field] !== true).map((field) => [field, true]));

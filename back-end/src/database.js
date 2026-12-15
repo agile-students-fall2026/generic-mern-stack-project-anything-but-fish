@@ -112,6 +112,7 @@ function createModels(connection) {
     settings: { type: settingsSchema, default: () => ({ ...defaultSettings }) },
     storyGuideSeen: { type: Boolean, default: false },
     mainMenuGuideSeen: { type: Boolean, default: false },
+    collectionsGuideSeen: { type: Boolean, default: false },
     saveSlots: {
       type: [saveSlotSchema],
       default: [],

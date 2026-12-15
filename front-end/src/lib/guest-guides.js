@@ -1,4 +1,4 @@
-const guideKeys = ["storyGuideSeen", "mainMenuGuideSeen"];
+const guideKeys = ["storyGuideSeen", "mainMenuGuideSeen", "collectionsGuideSeen"];
 const lifetime = 7 * 24 * 60 * 60 * 1000;
 const storageKey = (seenKey) => `abf_guest_guide_${seenKey}`;
 
