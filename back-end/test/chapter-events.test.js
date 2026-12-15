@@ -98,6 +98,33 @@ describe("Chapter events", () => {
     expect(profile.rewardClaims).to.deep.equal(claims);
   });
 
+  it("awards the specimen at the final page and honors earlier completion claims", async () => {
+    const { models, profiles } = fixture();
+    const bench = getChapter("the-white-bench");
+    const ending = bench.entryIds.at(-1);
+    const preceding = bench.entryIds.at(-2);
+    const specimen = [{ itemId: "butterfly-specimen", count: 1 }];
+    for (const alreadyAwarded of [false, true]) {
+      const reader = String(alreadyAwarded);
+      await ensurePlayerProfile(models, reader);
+      const profile = profiles.get(reader);
+      const completedAt = new Date("2026-12-14T00:00:00Z");
+      profile.chapterProgress.push(
+        { chapterId, lastEntryId: 1048, furthestEntryId: 1048, completedAt },
+        { chapterId: bench.id, lastEntryId: preceding, furthestEntryId: alreadyAwarded ? ending : preceding,
+          completedAt: alreadyAwarded ? completedAt : null },
+      );
+      if (alreadyAwarded) applyItemReward(profile, "chapter-the-white-bench", specimen, completedAt);
+      expect((await recordProgress(models, reader, bench.id, preceding)).awardedItems).to.equal(undefined);
+      const reached = await recordProgress(models, reader, bench.id, ending);
+      expect(reached.awardedItems).to.deep.equal(alreadyAwarded ? undefined : specimen);
+      expect(reached.completedAt).to.deep.equal(alreadyAwarded ? completedAt : null);
+      expect((await recordProgress(models, reader, bench.id, ending)).awardedItems).to.equal(undefined);
+      expect((await completeChapter(models, reader, bench.id)).awardedItems).to.deep.equal([]);
+      expect(profile.inventory.map(({ itemId, count }) => ({ itemId, count }))).to.deep.equal(specimen);
+    }
+  });
+
   it("reports each newly encountered NPC once per account, including concurrent retries", async () => {
     const { models, profiles, conflictCount } = fixture();
     for (const user of ["first", "second"]) {

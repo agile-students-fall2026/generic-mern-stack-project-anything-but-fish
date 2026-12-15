@@ -1,12 +1,11 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { useGameData } from "../hooks/useGameData";
-import ItemIcon from "./ItemIcon";
+import ItemIcon, { itemIconImages } from "./ItemIcon";
 import bannerAsset from "../assets/inventory/item-acquired-banner.png";
-import coinAsset from "../assets/inventory/coin.png";
 import "./ItemAcquired.css";
 
-export const itemAcquiredImages = [bannerAsset, coinAsset];
+export const itemAcquiredImages = [bannerAsset, ...itemIconImages];
 
 function AcquiredBanner({ label, onDismiss, children }) {
   return (

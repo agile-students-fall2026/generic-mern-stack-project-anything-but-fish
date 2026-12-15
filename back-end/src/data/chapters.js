@@ -37,7 +37,8 @@ const chapters = [
       2037, 2038, 2065, 2039, 2040, 2066,
     ],
     characterUnlocks: [],
-    itemRewards: [],
+    // Reuse the original completion claim so existing owners keep one copy.
+    itemRewards: [{ entryId: 2066, itemId: "butterfly-specimen", count: 1, rewardId: "chapter-the-white-bench" }],
     collectionIds: ["photo-2"],
     rewards: [],
     factIds: [],

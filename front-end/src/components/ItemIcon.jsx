@@ -1,9 +1,15 @@
 import coinAsset from "../assets/inventory/coin.png";
+import butterflyAsset from "../assets/inventory/butterfly-specimen.png";
+
+const itemImages = new Map([
+  ["coin", coinAsset],
+  ["butterfly-specimen", butterflyAsset],
+]);
+
+export const itemIconImages = [...itemImages.values()];
 
 export default function ItemIcon({ icon, className = "inventory__item-icon" }) {
-  switch (icon) {
-    case "coin":
-      return <img className={className} src={coinAsset} alt="" aria-hidden="true" draggable={false} />;
+  const artwork = itemImages.get(icon);
     /* Reserved for later inventory icons.
     case "key":
       artwork = <><path d="M25 32 48 55l8-8-5-5-5 2-4-4 2-5-11-11Z" fill="#b6a175" /><circle cx="21" cy="20" r="14" fill="#b6a175" /><circle cx="21" cy="20" r="6" fill="#493e2d" stroke="none" /></>;
@@ -20,8 +26,5 @@ export default function ItemIcon({ icon, className = "inventory__item-icon" }) {
     default:
       artwork = <path d="m32 8 23 12v25L32 57 9 45V20Z" fill="#a58e68" />;
     */
-    default:
-      return null;
-  }
-
+  return artwork ? <img className={className} src={artwork} alt="" aria-hidden="true" draggable={false} /> : null;
 }

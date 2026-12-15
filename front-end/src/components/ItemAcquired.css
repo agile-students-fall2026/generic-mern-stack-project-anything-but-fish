@@ -44,17 +44,17 @@
   font:
     400 3.2cqw / 1.2 "Luna",
     cursive;
-  white-space: nowrap;
-  overflow: visible;
 }
 
 .item-acquired__name {
-  flex-shrink: 0;
-  overflow: visible;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  text-wrap: balance;
 }
 
 .item-acquired__amount {
   flex-shrink: 0;
+  white-space: nowrap;
 }
 .item-acquired__amount span {
   color: #ffd693;
