@@ -1,10 +1,10 @@
 const baseUrl = (import.meta.env.VITE_API_BASE_URL || "/api").replace(/\/$/, "");
 
-export async function authRequest(path, { body, signal } = {}) {
+export async function authRequest(path, { body, signal, method = body === undefined ? "GET" : "POST" } = {}) {
   let response;
   try {
     response = await fetch(`${baseUrl}/auth${path}`, {
-      method: body === undefined ? "GET" : "POST",
+      method,
       credentials: "include",
       headers: body === undefined ? { Accept: "application/json" } : { Accept: "application/json", "Content-Type": "application/json" },
       body: body === undefined ? undefined : JSON.stringify(body),
