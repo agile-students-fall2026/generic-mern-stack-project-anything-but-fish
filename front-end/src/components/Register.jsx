@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { authRequest } from "../lib/auth-api";
 import AuthPage from "./AuthPage";
+import SecurityQuestionPopup from "./SecurityQuestionPopup";
 
 const fields = [
   { name: "email", label: "Email", type: "email", autoComplete: "email", autoCapitalize: "none", spellCheck: false, maxLength: 254, required: true },
@@ -14,6 +15,8 @@ export default function Register() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [created, setCreated] = useState(false);
+  const [securityChoice, setSecurityChoice] = useState(null);
+  const [popupOpen, setPopupOpen] = useState(false);
 
   useEffect(() => () => request.current?.abort(), []);
 
@@ -39,17 +42,27 @@ export default function Register() {
       confirmation.reportValidity();
       return;
     }
+    if (!securityChoice) {
+      setError("Choose a security question first.");
+      return;
+    }
 
     const controller = new AbortController();
     request.current = controller;
     setBusy(true);
     try {
       await authRequest("/register", {
-        body: { email: fields.get("email").trim(), password: fields.get("password") },
+        body: {
+          email: fields.get("email").trim(),
+          password: fields.get("password"),
+          questionId: securityChoice.questionId,
+          answer: securityChoice.answer,
+        },
         signal: controller.signal,
       });
       if (!controller.signal.aborted) {
         form.reset();
+        setSecurityChoice(null);
         setCreated(true);
       }
     } catch (error) {
@@ -61,24 +74,46 @@ export default function Register() {
   }
 
   return (
-    <AuthPage
-      variant="register"
-      title="Sign up"
-      fields={fields}
-      onSubmit={submit}
-      onInput={clearFeedback}
-      busy={busy}
-      error={error}
-      status={created ? "Account created. Log in to continue." : ""}
-      buttonLabel="Create Account"
-      busyLabel="Creating account…"
-      footer={<>
-        <span className="auth-page__account-prompt">
-          Already have an account? <Link to="/login">Login</Link>
-        </span>
-        <Link to="/password-recovery">Forgot password?</Link>
-        <Link to="/">Home</Link>
-      </>}
-    />
+    <>
+      <AuthPage
+        variant="register"
+        title="Sign up"
+        fields={fields}
+        onSubmit={submit}
+        onInput={clearFeedback}
+        busy={busy}
+        error={error}
+        status={created ? "Account created. Log in to continue." : ""}
+        buttonLabel="Create Account"
+        busyLabel="Creating account…"
+        footer={<>
+          <span className="auth-page__account-prompt">
+            Already have an account? <Link to="/login">Login</Link>
+          </span>
+          <Link to="/password-recovery">Forgot password?</Link>
+          <Link to="/">Home</Link>
+        </>}
+      >
+        <button
+          type="button"
+          className="auth-page__security-question"
+          aria-haspopup="dialog"
+          disabled={busy}
+          onClick={() => setPopupOpen(true)}
+        >
+          {securityChoice ? "Security question chosen ✓ (change)" : "Choose a security question *"}
+        </button>
+      </AuthPage>
+      <SecurityQuestionPopup
+        open={popupOpen}
+        initial={securityChoice}
+        onClose={() => setPopupOpen(false)}
+        onSave={(choice) => {
+          setSecurityChoice(choice);
+          setPopupOpen(false);
+          setError("");
+        }}
+      />
+    </>
   );
 }

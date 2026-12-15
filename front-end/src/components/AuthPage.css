@@ -135,6 +135,29 @@
   top: calc(1485 / 3249 * 100%);
 }
 
+/* Sits on the yellow paper, centred under "Confirm Password" on the register page. */
+.auth-page__security-question {
+  position: absolute;
+  left: calc(100 / 1500 * 100%);
+  top: calc(1790 / 3249 * 100%);
+  width: calc(1310 / 1500 * 100%);
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: #211c13;
+  font-family: "Chakra Petch", sans-serif;
+  font-size: clamp(14px, 4cqw, 22px);
+  text-align: center;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+
+.auth-page__security-question:focus-visible {
+  outline: 2px solid #493513;
+  outline-offset: 2px;
+}
+
 .auth-page__submit {
   position: absolute;
   left: calc(594 / 1500 * 100%);

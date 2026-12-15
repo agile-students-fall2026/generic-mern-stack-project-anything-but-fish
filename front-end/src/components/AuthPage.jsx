@@ -30,7 +30,7 @@ function Layer({ src, className = "" }) {
 
 export default function AuthPage({
   variant, title, fields, onSubmit, onInput, busy, error, status,
-  buttonLabel, busyLabel, hideControls = false, footer,
+  buttonLabel, busyLabel, hideControls = false, footer, children,
 }) {
   const art = artwork[variant];
   const feedback = error || (busy ? busyLabel : status);
@@ -72,6 +72,7 @@ export default function AuthPage({
               {help && <span className="auth-page__sr-only" id={`${variant}-${name}-help`}>{help}</span>}
             </div>
           ))}
+          {children}
           <button
             className="auth-page__submit"
             type="submit"
