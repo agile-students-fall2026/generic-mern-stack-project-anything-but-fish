@@ -1,0 +1,78 @@
+.security-questions {
+  box-sizing: border-box;
+  display: grid;
+  place-items: center;
+  min-height: 100vh;
+  min-height: 100svh;
+  padding: 24px 16px;
+  background: #000;
+  color: #fff;
+  font: 16px / 1.5 "Chakra Petch", sans-serif;
+}
+
+.security-questions__card {
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: min(100%, 440px);
+  padding: 24px;
+  border: 1px solid #918a75;
+  border-radius: 4px;
+  background: rgb(0 0 0 / 88%);
+}
+
+.security-questions h1 {
+  margin: 0;
+  font-size: 1.5rem;
+  color: #e6dbb9;
+}
+
+.security-questions p { margin: 0; }
+
+.security-questions__intro { margin-bottom: 8px !important; color: #d8d2c2; }
+
+.security-questions label { margin-top: 8px; }
+
+.security-questions select,
+.security-questions input {
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 44px;
+  padding: 8px 10px;
+  border: 1px solid #918a75;
+  border-radius: 3px;
+  background: #15130f;
+  color: #fff;
+  font: inherit;
+}
+
+.security-questions__help { font-size: 0.875rem; color: #b8b09a; }
+
+.security-questions button {
+  min-height: 44px;
+  margin-top: 16px;
+  padding: 8px 16px;
+  border: 1px solid #e6dbb9;
+  border-radius: 3px;
+  background: #e6dbb9;
+  color: #222;
+  font: inherit;
+  cursor: pointer;
+}
+
+.security-questions button:disabled { opacity: 0.6; cursor: default; }
+
+.security-questions select:focus-visible,
+.security-questions input:focus-visible,
+.security-questions button:focus-visible,
+.security-questions a:focus-visible {
+  outline: 2px solid #fff;
+  outline-offset: 3px;
+}
+
+.security-questions__error { color: #ff9b8a; }
+.security-questions__status { color: #b9e6c1; }
+
+.security-questions__footer { margin-top: 8px; text-align: center; }
+.security-questions__footer a { color: #e6dbb9; }
