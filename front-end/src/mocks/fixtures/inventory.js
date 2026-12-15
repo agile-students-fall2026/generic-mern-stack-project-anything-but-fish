@@ -3,6 +3,7 @@ export const inventoryPreview = {
   capacity: 20,
   items: [
     { id: "ancient-coin", name: "Ancient gold coin", type: "Relic", count: 1, icon: "coin", description: "A worn coin recovered from the investigators' belongings. Its markings match a warning in their field notes." },
+    { id: "butterfly-specimen", name: "Jacob’s Butterfly Specimen", type: "Relic", count: 1, icon: "butterfly-specimen", description: "A pinned butterfly in a cracked specimen case. Found beneath the white bench after Jacob disappeared." },
     /* Reserved for later inventory content.
     { id: "archive-key", name: "Archive key", type: "Key", count: 1, icon: "key", description: "A small brass key with a faded paper tag. The room number is almost impossible to read." },
     { id: "field-notebook", name: "Field notebook", type: "Document", count: 1, icon: "notebook", description: "One investigator's handwritten notes. Several pages are marked with questions that were never answered." },

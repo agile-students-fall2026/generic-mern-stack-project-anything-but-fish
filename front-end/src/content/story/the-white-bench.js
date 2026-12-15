@@ -388,7 +388,7 @@ export default [
     id: 2039,
     background: backgrounds.ruinedTown,
     speaker: null,
-    dialogue: "I searched along that beach for days, but never saw Jacob again.",
+    dialogue: "I searched that beach for days. Beneath the bench I found one of Jacob’s butterfly specimens, its glass cracked.",
   },
   {
     id: 2040,

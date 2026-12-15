@@ -10,6 +10,7 @@ const settingsLabelKeys = ["title", "sound", "ambient", "language", "apply", "sa
 const positionValid = (value) => nonemptyText(value?.chapterTitle) && Number.isSafeInteger(value.page) && value.page > 0;
 const icons = new Set([
   "coin",
+  "butterfly-specimen",
   // "key", "notebook", "tape", "photograph",
 ]);
 const validators = {

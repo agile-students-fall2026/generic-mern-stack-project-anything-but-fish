@@ -45,6 +45,12 @@ export function createGameHandlers({ baseUrl = "/api", scenario = "demo", delayM
   });
   const unlockedCharacters = new Set(scenario === "empty" ? [] : ["cislo"]);
   const inventoryItems = [];
+  function awardItem(itemId) {
+    if (inventoryItems.some(({ id }) => id === itemId)) return [];
+    const reward = inventoryPreview.items.find(({ id }) => id === itemId);
+    inventoryItems.push({ ...reward });
+    return [{ itemId, count: reward.count }];
+  }
   const slots = structuredClone(saveSlotsPreview).map((slot) => scenario === "empty" ? { ...slot, save: null } : slot);
   const headers = { "Cache-Control": "no-store", "X-Mock-Data": "shared-preview" };
   const fail = (detail, status) => HttpResponse.json({ detail }, { status, headers });
@@ -97,7 +103,9 @@ export function createGameHandlers({ baseUrl = "/api", scenario = "demo", delayM
         for (const unlock of chapter.characterUnlocks) {
           if (unlock.entryId === data.entryId) unlockedCharacters.add(unlock.characterId);
         }
-        return { ...progress };
+        const awardedItems = chapter === followUp && progress.furthestEntryId === followUp.entryIds.at(-1)
+          ? awardItem("butterfly-specimen") : [];
+        return { ...progress, ...(awardedItems.length ? { awardedItems } : {}) };
       })),
       http.post(`${apiBase}/game/chapters/:chapterId/complete`, withChapter(async ({ request }, chapter, progress) => {
         const data = await request.json().catch(() => null);
@@ -108,12 +116,11 @@ export function createGameHandlers({ baseUrl = "/api", scenario = "demo", delayM
         const alreadyCompleted = Boolean(progress.completedAt);
         if (!alreadyCompleted) {
           progress.completedAt = new Date().toISOString();
-          if (chapter === chapterPreview) inventoryItems.push(structuredClone(inventoryPreview.items[0]));
           for (const unlock of chapter.characterUnlocks) unlockedCharacters.add(unlock.characterId);
         }
         return {
           progress: { ...progress }, alreadyCompleted,
-          awardedItems: chapter === chapterPreview && !alreadyCompleted ? [{ itemId: "ancient-coin", count: 1 }] : [],
+          awardedItems: chapter === chapterPreview ? awardItem("ancient-coin") : awardItem("butterfly-specimen"),
         };
       })),
       http.get(`${apiBase}/game/saves`, respond(() => ({ slots }))),
