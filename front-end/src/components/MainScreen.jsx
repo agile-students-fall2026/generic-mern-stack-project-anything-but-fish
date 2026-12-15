@@ -25,18 +25,20 @@ export default function MainScreen() {
     finally { setBusy(false); }
   }
 
+  const authButton = !loading && (
+    <div className="main-screen__auth">
+      {error && <p role="alert">{error}</p>}
+      <button type="button" disabled={busy} onClick={user ? handleLogout : () => navigate("/login")}>
+        {user ? (busy ? "Logging out…" : "Log Out") : "Log In"}
+      </button>
+    </div>
+  );
+
   return (
     <MainMenuLayout menuItems={menuItems} canvasRef={canvasRef}
-      guide={<MainMenuGuide key={user?.id ?? "guest"} ready={!loading} canvasRef={canvasRef} />}>
-      {user && (
-        <div className="main-screen__account">
-          <p>Signed in as {user.email}</p>
-          <button type="button" disabled={busy} onClick={handleLogout}>
-            {busy ? "Logging out…" : "Log Out"}
-          </button>
-          {error && <p role="alert">{error}</p>}
-        </div>
-      )}
-    </MainMenuLayout>
+      guide={<>
+        <MainMenuGuide key={user?.id ?? "guest"} ready={!loading} canvasRef={canvasRef} />
+        {authButton}
+      </>} />
   );
 }
