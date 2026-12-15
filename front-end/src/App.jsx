@@ -4,10 +4,11 @@ import Register from "./components/Register";
 import AccountCreated from "./components/AccountCreated";
 import Login from "./components/Login";
 import PasswordRecovery from "./components/PasswordRecovery";
-import { AuthProvider } from "./auth/AuthContext";
+import { AuthProvider, RequireAuth } from "./auth/AuthContext";
 import { GameSettingsProvider } from "./settings/GameSettingsContext";
 import ResetPassword from "./components/ResetPassword";
 import ResetConfirmation from "./components/ResetConfirmation";
+import SecurityQuestions from "./components/SecurityQuestions";
 import MainScreen from "./components/MainScreen";
 import { MainMenuScene } from "./components/MainMenuLayout";
 import GameMenu from "./components/GameMenu";
@@ -49,6 +50,9 @@ function App() {
           <Route path="/password-recovery" element={<PasswordRecovery />} />
           <Route path="/reset-password" element={<ResetPassword />} />
           <Route path="/reset-confirmation" element={<ResetConfirmation />} />
+          <Route element={<RequireAuth />}>
+            <Route path="/security-questions" element={<SecurityQuestions />} />
+          </Route>
           {storyChapters.map((story, index) => (
             <Route key={story.id} path={`${story.path}/:page?`} element={<Game story={story} nextStory={storyChapters[index + 1]} />}>
               <Route path="inventory" element={<Inventory />} />
