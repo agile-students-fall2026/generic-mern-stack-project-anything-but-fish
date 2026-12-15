@@ -21,11 +21,13 @@ async function fixture({ withAnswer = true } = {}) {
     securityRecovery: { failedAttempts: 0, lockedUntil: null },
   };
   const resets = new Map();
+  const created = [];
   const find = (id) => (id === user._id ? user : null);
   const models = {
     User: {
       findById: (id) => ({ select: async () => find(id) }),
       findOne: ({ email }) => ({ select: async () => (email === user.email ? user : null) }),
+      create: async (doc) => { created.push(doc); return doc; },
       exists: async () => (user.securityAnswer ? { _id: user._id } : null),
       updateOne: async ({ _id }, { $set }) => { if (find(_id)) Object.assign(user, structuredClone($set)); },
       findByIdAndUpdate: (id, { $inc }) => ({
@@ -43,7 +45,7 @@ async function fixture({ withAnswer = true } = {}) {
     },
   };
   const cookie = `${config.cookieName}=${issueSession(user, config).token}`;
-  return { user, resets, cookie, client: request(createApp({ config, models, logger: { error() {} } })) };
+  return { user, resets, created, cookie, client: request(createApp({ config, models, logger: { error() {} } })) };
 }
 
 describe("security questions", () => {
@@ -62,6 +64,29 @@ describe("security questions", () => {
     const { client, cookie } = await fixture({ withAnswer: false });
     const response = await client.get("/api/auth/me").set("Cookie", cookie).expect(200);
     expect(response.body.user).to.include({ email: "reader@example.com", securityQuestionsSet: false });
+  });
+
+  describe("POST /api/auth/register", () => {
+    const path = "/api/auth/register";
+    const account = { email: "New@Example.com", password: "a-good-password" };
+
+    it("creates the account with the chosen question and a hashed, normalized answer", async () => {
+      const { client, created } = await fixture();
+      await client.post(path).send({ ...account, questionId: "first-teacher", answer: " Mrs. SMITH " }).expect(201);
+      expect(created).to.have.length(1);
+      expect(created[0].email).to.equal("new@example.com");
+      expect(created[0].securityAnswer.questionId).to.equal("first-teacher");
+      expect(await verifyPassword("mrs. smith", created[0].securityAnswer.answerHash)).to.equal(true);
+    });
+
+    it("refuses to register without a valid question and answer", async () => {
+      const { client, created } = await fixture();
+      for (const extra of [{}, { questionId: "first-pet" }, { answer: "Biscuit" },
+        { questionId: "favourite-colour", answer: "Blue" }, { questionId: "first-pet", answer: "  " }]) {
+        await client.post(path).send({ ...account, ...extra }).expect(400);
+      }
+      expect(created).to.have.length(0);
+    });
   });
 
   describe("PUT /api/auth/security-questions", () => {
