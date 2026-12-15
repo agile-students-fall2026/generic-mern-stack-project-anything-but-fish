@@ -1,6 +1,6 @@
 "use strict";
 
-// Every account answers all of these, so the list shown during recovery reveals nothing about an account.
+// Each user picks one of these. Recovery always offers all three, so it never reveals which one an account uses.
 const securityQuestions = Object.freeze([
   Object.freeze({ id: "first-teacher", text: "What was the name of your first teacher?" }),
   Object.freeze({ id: "childhood-best-friend", text: "What was the name of your childhood best friend?" }),

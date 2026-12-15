@@ -11,7 +11,7 @@ const { securityQuestions, securityQuestionIds, normalizeAnswer } = require("../
 const RECOVERY_MAX_FAILURES = 5;
 const RECOVERY_LOCK_MS = 15 * 60 * 1000;
 const RESET_TOKEN_TTL_MS = 15 * 60 * 1000;
-const RECOVERY_FAILED = "Those answers don't match our records, or there were too many attempts. Try again later.";
+const RECOVERY_FAILED = "That answer doesn't match our records, or there were too many attempts. Try again later.";
 
 class HttpError extends Error {
   constructor(status, message) { super(message); this.status = status; }
@@ -25,22 +25,12 @@ const passwordField = (min = 8) => body("password").isString().withMessage("Ente
   .custom((password) => password.length >= min && password.length <= 128)
   .withMessage(min === 8 ? "Password must be 8–128 characters." : "Enter a password of at most 128 characters.");
 
-// Expects [{ questionId, answer }] covering every question once; answers are normalized in place.
-const answersField = () => body("answers").custom((answers) => {
-  if (!Array.isArray(answers) || answers.length !== securityQuestionIds.length) return false;
-  const seen = new Set();
-  for (const entry of answers) {
-    if (!entry || typeof entry !== "object" || !securityQuestionIds.includes(entry.questionId)) return false;
-    if (typeof entry.answer !== "string" || seen.has(entry.questionId)) return false;
-    const answer = normalizeAnswer(entry.answer);
-    if (answer.length < 1 || answer.length > 100) return false;
-    seen.add(entry.questionId);
-  }
-  return true;
-}).withMessage("Answer each security question once, using at most 100 characters.").bail()
-  .customSanitizer((answers) => answers.map(({ questionId, answer }) => ({
-    questionId, answer: normalizeAnswer(answer),
-  })));
+// The user picks one of the questions and answers it.
+const questionIdField = () => body("questionId").isIn(securityQuestionIds)
+  .withMessage("Choose one of the security questions.");
+const answerField = () => body("answer").isString().withMessage("Enter an answer of at most 100 characters.").bail()
+  .customSanitizer(normalizeAnswer)
+  .isLength({ min: 1, max: 100 }).withMessage("Enter an answer of at most 100 characters.");
 
 function validate(req, _res, next) {
   const result = validationResult(req);
@@ -101,7 +91,7 @@ function createAuthRouter({ config, models }) {
   router.get("/me", async (req, res) => {
     const user = await readAccount(req, { config, models });
     if (!user) { clearCookie(res); throw new HttpError(401, "Please log in to continue."); }
-    const securityQuestionsSet = Boolean(await User.exists({ _id: user._id, "securityAnswers.0": { $exists: true } }));
+    const securityQuestionsSet = Boolean(await User.exists({ _id: user._id, securityAnswer: { $exists: true } }));
     res.json({ user: { ...publicUser(user), securityQuestionsSet } });
   });
 
@@ -109,64 +99,60 @@ function createAuthRouter({ config, models }) {
     res.json({ questions: securityQuestions });
   });
 
-  // Saving answers needs the current password, so a stolen session alone cannot plant recovery answers.
-  router.put("/security-questions", limiter, passwordField(1), answersField(), validate, async (req, res) => {
+  // Saving answers needs the current password, so a stolen session alone cannot plant a recovery answer.
+  router.put("/security-questions", limiter, passwordField(1), questionIdField(), answerField(), validate, async (req, res) => {
     const account = await readAccount(req, { config, models });
     if (!account) throw new HttpError(401, "Please log in to continue.");
     const user = await User.findById(account._id).select("+passwordHash");
     if (!user || !await verifyPassword(req.body.password, user.passwordHash)) {
       throw new HttpError(401, "Your password is incorrect.");
     }
-    const securityAnswers = [];
-    for (const { questionId, answer } of req.body.answers) {
-      securityAnswers.push({ questionId, answerHash: await hashPassword(answer) });
-    }
+    const securityAnswer = { questionId: req.body.questionId, answerHash: await hashPassword(req.body.answer) };
     await User.updateOne({ _id: user._id }, {
-      $set: { securityAnswers, securityRecovery: { failedAttempts: 0, lockedUntil: null } },
+      $set: { securityAnswer, securityRecovery: { failedAttempts: 0, lockedUntil: null } },
     }, { runValidators: true });
-    // A reset link issued before the change must not outlive the old answers.
+    // A reset link issued before the change must not outlive the old answer.
     await PasswordResetToken.deleteMany({ userId: user._id });
-    res.json({ message: "Your security questions are saved." });
+    res.json({ message: "Your security question is saved." });
   });
 
-  router.post("/recover-with-security-questions", limiter, emailField(), answersField(), validate, async (req, res) => {
-    const user = await User.findOne({ email: req.body.email }).select("+securityAnswers +securityRecovery");
-    const stored = new Map((user?.securityAnswers ?? []).map((entry) => [entry.questionId, entry.answerHash]));
-    const locked = user?.securityRecovery?.lockedUntil > new Date();
-    // Every answer is checked, even for unknown or locked accounts, so timing does not reveal which case applied.
-    let matches = Boolean(user) && stored.size === securityQuestionIds.length && !locked;
-    for (const { questionId, answer } of req.body.answers) {
-      const ok = await verifyPassword(answer, stored.get(questionId) || dummyPasswordHash);
-      matches = matches && ok;
-    }
+  router.post("/recover-with-security-questions", limiter, emailField(), questionIdField(), answerField(), validate,
+    async (req, res) => {
+      const user = await User.findOne({ email: req.body.email }).select("+securityAnswer +securityRecovery");
+      const stored = user?.securityAnswer;
+      const locked = user?.securityRecovery?.lockedUntil > new Date();
+      // The hash check runs even for unknown, locked or wrong-question cases, so timing does not reveal which applied.
+      const rightQuestion = stored?.questionId === req.body.questionId;
+      const ok = await verifyPassword(req.body.answer, rightQuestion ? stored.answerHash : dummyPasswordHash);
+      const matches = Boolean(user) && rightQuestion && !locked && ok;
 
-    if (!matches) {
-      if (user && !locked) {
-        const updated = await User.findByIdAndUpdate(user._id, {
-          $inc: { "securityRecovery.failedAttempts": 1 },
-        }, { returnDocument: "after" }).select("+securityRecovery");
-        if (updated?.securityRecovery?.failedAttempts >= RECOVERY_MAX_FAILURES) {
-          await User.updateOne({ _id: user._id }, {
-            $set: { securityRecovery: { failedAttempts: 0, lockedUntil: new Date(Date.now() + RECOVERY_LOCK_MS) } },
-          });
+      if (!matches) {
+        if (user && !locked) {
+          const updated = await User.findByIdAndUpdate(user._id, {
+            $inc: { "securityRecovery.failedAttempts": 1 },
+          }, { returnDocument: "after" }).select("+securityRecovery");
+          if (updated?.securityRecovery?.failedAttempts >= RECOVERY_MAX_FAILURES) {
+            await User.updateOne({ _id: user._id }, {
+              $set: { securityRecovery: { failedAttempts: 0, lockedUntil: new Date(Date.now() + RECOVERY_LOCK_MS) } },
+            });
+          }
         }
+        throw new HttpError(400, RECOVERY_FAILED);
       }
-      throw new HttpError(400, RECOVERY_FAILED);
-    }
 
-    const resetToken = randomToken();
-    const expiresAt = new Date(Date.now() + RESET_TOKEN_TTL_MS);
-    await PasswordResetToken.findOneAndUpdate(
-      { userId: user._id },
-      { $set: { tokenHash: hashToken(resetToken), expiresAt } },
-      { upsert: true },
-    );
-    await User.updateOne({ _id: user._id }, {
-      $set: { securityRecovery: { failedAttempts: 0, lockedUntil: null } },
+      const resetToken = randomToken();
+      const expiresAt = new Date(Date.now() + RESET_TOKEN_TTL_MS);
+      await PasswordResetToken.findOneAndUpdate(
+        { userId: user._id },
+        { $set: { tokenHash: hashToken(resetToken), expiresAt } },
+        { upsert: true },
+      );
+      await User.updateOne({ _id: user._id }, {
+        $set: { securityRecovery: { failedAttempts: 0, lockedUntil: null } },
+      });
+      // The client sends this token to POST /reset-password with the new password.
+      res.json({ resetToken, expiresAt });
     });
-    // The client sends this token to POST /reset-password with the new password.
-    res.json({ resetToken, expiresAt });
-  });
 
   router.post("/logout", async (req, res) => {
     const claims = readSession(req.cookies[config.cookieName], config);

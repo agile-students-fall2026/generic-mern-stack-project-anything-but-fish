@@ -21,16 +21,8 @@ function createModels(connection) {
     email: { type: String, required: true, lowercase: true, trim: true, maxlength: 254, unique: true },
     passwordHash: { type: String, required: true, select: false },
     authVersion: { type: Number, default: 0, select: false },
-    securityAnswers: {
-      type: [securityAnswerSchema],
-      default: undefined,
-      select: false,
-      validate: {
-        validator: (answers) => answers.length === securityQuestionIds.length
-          && new Set(answers.map((answer) => answer.questionId)).size === answers.length,
-        message: "Answer every security question exactly once.",
-      },
-    },
+    // The one question the user chose, with its hashed answer.
+    securityAnswer: { type: securityAnswerSchema, default: undefined, select: false },
     securityRecovery: {
       type: new Schema({
         failedAttempts: { type: Number, default: 0, min: 0 },
