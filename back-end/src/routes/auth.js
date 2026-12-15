@@ -68,15 +68,20 @@ function createAuthRouter({ config, models }) {
     message: { detail: "Too many authentication attempts. Please try again later." },
   });
 
-  router.post("/register", limiter, emailField(), passwordField(), validate, async (req, res) => {
-    const passwordHash = await hashPassword(req.body.password);
-    try { await User.create({ email: req.body.email, passwordHash }); }
-    catch (error) {
-      if (error.code === 11000) throw new HttpError(409, "An account with this email already exists.");
-      throw error;
-    }
-    res.status(201).json({ message: "Your account is ready. Log in to continue." });
-  });
+  // Every new account chooses its security question up front, so recovery is always possible.
+  router.post("/register", limiter, emailField(), passwordField(), questionIdField(), answerField(), validate,
+    async (req, res) => {
+      const [passwordHash, answerHash] = await Promise.all([
+        hashPassword(req.body.password), hashPassword(req.body.answer),
+      ]);
+      const securityAnswer = { questionId: req.body.questionId, answerHash };
+      try { await User.create({ email: req.body.email, passwordHash, securityAnswer }); }
+      catch (error) {
+        if (error.code === 11000) throw new HttpError(409, "An account with this email already exists.");
+        throw error;
+      }
+      res.status(201).json({ message: "Your account is ready. Log in to continue." });
+    });
 
   router.post("/login", limiter, emailField(), passwordField(1), validate, async (req, res) => {
     const user = await User.findOne({ email: req.body.email }).select("+passwordHash +authVersion");
