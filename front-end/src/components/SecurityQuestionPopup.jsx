@@ -5,7 +5,9 @@ import "./SecurityQuestionPopup.css";
 
 // Lets the user pick one security question and answer it. It only hands the choice back through onSave;
 // the caller decides when to send it to the server. Rendered into <body> so it never nests inside another form.
-export default function SecurityQuestionPopup({ open, initial, onSave, onClose }) {
+export default function SecurityQuestionPopup({
+  open, initial, onSave, onClose, intro = "Choose one question. You'll answer it if you forget your password.",
+}) {
   const dialog = useRef(null);
   const [questions, setQuestions] = useState([]);
   const [loadError, setLoadError] = useState("");
@@ -59,7 +61,7 @@ export default function SecurityQuestionPopup({ open, initial, onSave, onClose }
             <h2 id="security-popup-title">Security question</h2>
             <button type="button" className="security-popup__close" aria-label="Close" onClick={onClose}>×</button>
           </header>
-          <p className="security-popup__intro">Choose one question. You'll answer it if you forget your password.</p>
+          <p className="security-popup__intro">{intro}</p>
 
           {loadError ? <p className="security-popup__error" role="alert">{loadError}</p> : <>
             <label htmlFor="security-popup-question">Question</label>
