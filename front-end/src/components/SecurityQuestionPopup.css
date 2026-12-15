@@ -1,0 +1,79 @@
+.security-popup {
+  box-sizing: border-box;
+  width: min(calc(100% - 32px), 400px);
+  padding: 0;
+  border: 2px solid #211c13;
+  border-radius: 4px;
+  background: #e6c65a;
+  color: #211c13;
+  font: 16px / 1.5 "Chakra Petch", sans-serif;
+  box-shadow: 0 12px 40px rgb(0 0 0 / 55%);
+}
+
+.security-popup::backdrop { background: rgb(0 0 0 / 60%); }
+
+.security-popup__form {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 20px;
+}
+
+.security-popup__header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.security-popup h2 { margin: 0; font-size: 1.25rem; }
+.security-popup p { margin: 0; }
+.security-popup__intro { margin-bottom: 4px !important; }
+
+.security-popup__close {
+  min-width: 44px;
+  min-height: 44px;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font-size: 1.75rem;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.security-popup label { margin-top: 4px; font-weight: 600; }
+
+.security-popup select,
+.security-popup input {
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 44px;
+  padding: 8px 10px;
+  border: 1px solid #211c13;
+  border-radius: 3px;
+  background: #fff8dc;
+  color: #211c13;
+  font: inherit;
+}
+
+.security-popup__save {
+  min-height: 44px;
+  margin-top: 12px;
+  border: 1px solid #211c13;
+  border-radius: 3px;
+  background: #211c13;
+  color: #e6c65a;
+  font: inherit;
+  cursor: pointer;
+}
+
+.security-popup__save:disabled { opacity: 0.6; cursor: default; }
+
+.security-popup select:focus-visible,
+.security-popup input:focus-visible,
+.security-popup button:focus-visible {
+  outline: 2px solid #b3261e;
+  outline-offset: 2px;
+}
+
+.security-popup__error { color: #8b1a10; }
