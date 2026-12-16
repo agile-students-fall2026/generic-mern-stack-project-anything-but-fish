@@ -4,6 +4,7 @@ import { Link, Navigate, Outlet, useLocation, useMatch, useNavigate, useParams }
 import StoryScene from "./StoryScene.jsx";
 import StoryGuide from "./StoryGuide.jsx";
 import { CharacterUnlocked, ItemRewardNotifications, itemAcquiredImages } from "./ItemAcquired.jsx";
+import useTypewriter from "../hooks/useTypewriter.js";
 import usePreloadedImages from "../hooks/usePreloadedImages.js";
 import useChapterProgress from "../hooks/useChapterProgress.js";
 import { useAuth } from "../auth/AuthContext";
@@ -97,6 +98,33 @@ const ArtworkLayer = memo(function ArtworkLayer({ src, className = "" }) {
     />
   );
 });
+
+function StoryDialogue({ text, speaker, ready }) {
+  const colon = speaker ? text.search(/[:：]/) : -1;
+  const prefix = colon < 0 ? text : text.slice(0, colon + 1);
+  const { visibleText, remaining, isTyping } = useTypewriter(text.slice(prefix.length), ready);
+  const play = useSoundEffects();
+
+  // Keep the static running through the pauses between words and sentences.
+  useEffect(() => {
+    if (isTyping) return play("radioNoise");
+  }, [isTyping, play]);
+
+  // Reserve the full line breaks so the centered dialogue stays in place.
+  const line = (
+    <>
+      {prefix}{visibleText}
+      <span style={{ visibility: "hidden" }}>{remaining}</span>
+    </>
+  );
+
+  return (
+    <>
+      <span className="game__dialogue-shadow" aria-hidden="true">{line}</span>
+      <span className="game__dialogue-text" aria-busy={isTyping}>{line}</span>
+    </>
+  );
+}
 
 export default function Game({ story, nextStory }) {
   const { user, loading } = useAuth();
@@ -392,6 +420,11 @@ function GameReader({ story, nextStory, checkingSession, progressEnabled, replay
     ? speakerPortraits[speaker]
     : null;
 
+  function turnPage(number) {
+    play("radioClick");
+    navigate(pagePath(number), { replace: fromChapters });
+  }
+
   function closeModal() {
     if (location.state?.overlay) navigate(-1);
     else navigate(pagePath(pageNumber), { replace: true });
@@ -505,12 +538,12 @@ function GameReader({ story, nextStory, checkingSession, progressEnabled, replay
             aria-live="polite"
             aria-atomic="true"
           >
-            <span className="game__dialogue-shadow" aria-hidden="true">
-              {dialogueText}
-            </span>
-            <span className="game__dialogue-text">
-              {dialogueText}
-            </span>
+            <StoryDialogue
+              key={`${entry.id}:${language}`}
+              text={dialogueText}
+              speaker={speaker}
+              ready={displayedScene === background.src && !canvasBlocked && !!storyRoute}
+            />
           </p>
 
           <ArtworkLayer
@@ -538,11 +571,7 @@ function GameReader({ story, nextStory, checkingSession, progressEnabled, replay
             type="button"
             aria-label="Previous dialogue"
             disabled={pageNumber === 1 || progressPending}
-            onClick={() =>
-              navigate(pagePath(pageNumber - 1), {
-                replace: fromChapters,
-              })
-            }
+            onClick={() => turnPage(pageNumber - 1)}
           />
 
           <button
@@ -551,11 +580,7 @@ function GameReader({ story, nextStory, checkingSession, progressEnabled, replay
             type="button"
             aria-label="Next dialogue"
             disabled={pageNumber === storyEntries.length || progressPending}
-            onClick={() =>
-              navigate(pagePath(pageNumber + 1), {
-                replace: fromChapters,
-              })
-            }
+            onClick={() => turnPage(pageNumber + 1)}
           />
         </div>
 
