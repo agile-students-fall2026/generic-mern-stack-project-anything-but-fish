@@ -22,6 +22,7 @@ import CharacterChat from "./components/CharacterChat";
 import Inventory from "./components/Inventory";
 import Collections from "./components/Collections";
 import Plots from "./components/Plots";
+import InterfaceSounds from "./components/InterfaceSounds";
 
 function LegacyGameRedirect() {
   const location = useLocation();
@@ -35,6 +36,7 @@ function App() {
   return (
     <BrowserRouter>
       <AuthProvider><GameSettingsProvider>
+        <InterfaceSounds />
         <Routes>
           <Route element={<MainMenuScene />}>
             <Route path="/" element={<Welcome />} />
