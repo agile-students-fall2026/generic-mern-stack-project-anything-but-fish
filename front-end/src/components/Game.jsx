@@ -1,6 +1,8 @@
 import { useSoundEffects } from "./SoundEffects";
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link, Navigate, Outlet, useLocation, useMatch, useNavigate, useParams } from "react-router-dom";
+import { MusicLoop } from "./MainMenuMusic";
+import { savedVolume } from "../audio/playback.js";
 import StoryScene from "./StoryScene.jsx";
 import StoryGuide from "./StoryGuide.jsx";
 import { CharacterUnlocked, ItemRewardNotifications, itemAcquiredImages } from "./ItemAcquired.jsx";
@@ -146,12 +148,15 @@ export default function Game({ story, nextStory }) {
 function GameReader({ story, nextStory, checkingSession, progressEnabled, replay }) {
   const { id: chapterId, title: chapterTitle, path: gamePath, entries: storyEntries } = story;
   const firstStory = storyChapters[0];
-  const { language } = useGameSettings();
+  const session = useAuth();
+  const settings = useGameSettings();
+  const { language } = settings;
   const play = useSoundEffects();
   const { page } = useParams();
   const navigate = useNavigate();
   const location = useLocation();
   const savesRoute = useMatch(`${gamePath}/:page?/save-load`);
+  const settingsRoute = useMatch(`${gamePath}/:page/settings`);
   const storyRoute = useMatch({ path: `${gamePath}/:page`, end: true });
   const canvasRef = useRef(null);
   const pageNumber = Number(page);
@@ -453,6 +458,11 @@ function GameReader({ story, nextStory, checkingSession, progressEnabled, replay
   }
 
   const canvasBlocked = !sceneReady || sceneError || waitingToExit;
+  const tracks = story.music?.filter(({ from, to }) => from <= pageNumber && pageNumber <= to);
+  const trackVolume = (field = "ambientVolume") => {
+    const audible = storyRoute || (settingsRoute && field === "ambientVolume");
+    return audible && !canvasBlocked ? savedVolume(session, settings, field) : 0;
+  };
 
   return (
     <main
@@ -460,6 +470,18 @@ function GameReader({ story, nextStory, checkingSession, progressEnabled, replay
       aria-label="Story"
       aria-busy={!sceneReady || waitingToExit}
     >
+      {tracks?.map((music) => (
+        <MusicLoop
+          key={music.src}
+          src={music.src}
+          loop={music.loop}
+          seamless={music.seamless}
+          volume={trackVolume(music.volumeKey) * music.gain}
+          delayMs={pageNumber === music.from ? music.delayMs : 0}
+          fadeOutMs={pageNumber === music.to ? music.fadeOutMs : 0}
+        />
+      ))}
+
       {(!sceneReady || sceneError) && (
         <StoryLoading
           {...preload}
