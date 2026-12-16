@@ -23,6 +23,7 @@ import Inventory from "./components/Inventory";
 import Collections from "./components/Collections";
 import Plots from "./components/Plots";
 import InterfaceSounds from "./components/InterfaceSounds";
+import MainMenuMusic from "./components/MainMenuMusic";
 
 function LegacyGameRedirect() {
   const location = useLocation();
@@ -37,6 +38,7 @@ function App() {
     <BrowserRouter>
       <AuthProvider><GameSettingsProvider>
         <InterfaceSounds />
+        <MainMenuMusic />
         <Routes>
           <Route element={<MainMenuScene />}>
             <Route path="/" element={<Welcome />} />
