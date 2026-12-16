@@ -1,0 +1,14 @@
+.game__tool:not(:disabled, :active),
+.choose-character__back,
+.character-chat__tool,
+.collections__back,
+.collections__guide:enabled,
+.plots__home {
+  transition: filter 0.15s ease;
+
+  @media (hover: hover) {
+    &:hover { filter: brightness(1.25); }
+  }
+
+  &:active { filter: brightness(1.1); }
+}
