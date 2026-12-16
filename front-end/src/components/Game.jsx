@@ -533,7 +533,6 @@ function GameReader({ story, nextStory, checkingSession, progressEnabled, replay
           <button
             className="game__page-button game__page-button--next"
             data-guide="radio"
-            data-sound="page-turn"
             type="button"
             aria-label="Next dialogue"
             disabled={pageNumber === storyEntries.length || progressPending}
@@ -674,7 +673,7 @@ function GameReader({ story, nextStory, checkingSession, progressEnabled, replay
                     </p>
 
                     {nextStory && !progressPending && (
-                      <Link className="game__continue" to={nextStory.path} data-sound="page-turn">
+                      <Link className="game__continue" to={nextStory.path}>
                         Continue to next chapter
                       </Link>
                     )}
