@@ -22,6 +22,7 @@ const artwork = {
   login: { labels: { email, password }, text: loginText, frame: loginFrame },
   recovery: { labels: { email }, title: recoveryTitle, text: recoveryText, frame: registerFrame },
   reset: { labels: { password, confirmation }, frame: registerFrame },
+  confirmation: { labels: {} },
 };
 
 function Layer({ src, className = "" }) {
@@ -33,12 +34,13 @@ export default function AuthPage({
   buttonLabel, busyLabel, hideControls = false, footer, children,
 }) {
   const art = artwork[variant];
+  const Canvas = onSubmit ? "form" : "section";
   const feedback = error || (busy ? busyLabel : status);
   const feedbackId = `${variant}-feedback`;
 
   return (
     <main className={`auth-page auth-page--${variant}`} aria-label={title}>
-      <form
+      <Canvas
         className="auth-page__canvas"
         onSubmit={onSubmit}
         onInput={onInput}
@@ -57,8 +59,8 @@ export default function AuthPage({
         {Object.entries(art.labels).map(([name, src]) => (
           <Layer key={name} src={src} className={`auth-page__label-art auth-page__label-art--${name}`} />
         ))}
-        {!hideControls && <>
-          {fields.map(({ name, label, help, ...inputProps }) => (
+        {!hideControls &&
+          fields.map(({ name, label, help, ...inputProps }) => (
             <div key={name}>
               <label className="auth-page__sr-only" htmlFor={`${variant}-${name}`}>{label}</label>
               <input
@@ -72,7 +74,8 @@ export default function AuthPage({
               {help && <span className="auth-page__sr-only" id={`${variant}-${name}-help`}>{help}</span>}
             </div>
           ))}
-          {children}
+        {children}
+        {!hideControls && (
           <button
             className="auth-page__submit"
             type="submit"
@@ -81,11 +84,11 @@ export default function AuthPage({
           >
             {!art.text && buttonLabel}
           </button>
-        </>}
-      </form>
+        )}
+      </Canvas>
       <div className="auth-page__messages">
         {feedback && <p className="auth-page__feedback" id={feedbackId} role={error ? "alert" : "status"}>{feedback}</p>}
-        <nav className="auth-page__footer" aria-label="Account navigation">{footer}</nav>
+        {footer && <nav className="auth-page__footer" aria-label="Account navigation">{footer}</nav>}
       </div>
     </main>
   );

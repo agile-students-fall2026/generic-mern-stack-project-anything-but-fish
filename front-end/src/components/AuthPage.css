@@ -62,13 +62,13 @@
   line-height: 1.2;
 }
 
-.auth-page--login .auth-page__input:is(:autofill, :-webkit-autofill) {
+:is(.auth-page--login, .auth-page--recovery) .auth-page__input:is(:autofill, :-webkit-autofill) {
   box-shadow: inset 0 0 0 100vmax #c7a956;
   -webkit-text-fill-color: #211c13;
   caret-color: #211c13;
 }
 
-.auth-page--login .auth-page__input:focus-visible {
+:is(.auth-page--login, .auth-page--recovery) .auth-page__input:focus-visible {
   outline: 2px solid #493513;
   outline-offset: -2px;
 }
@@ -135,8 +135,8 @@
   top: calc(1485 / 3249 * 100%);
 }
 
-/* Sits on the yellow paper, centred under "Confirm Password" on the register page. */
-.auth-page__security-question {
+.auth-page__security-question,
+.auth-page__note-link {
   position: absolute;
   left: calc(100 / 1500 * 100%);
   top: calc(1790 / 3249 * 100%);
@@ -153,7 +153,8 @@
   cursor: pointer;
 }
 
-.auth-page__security-question:focus-visible {
+.auth-page__security-question:focus-visible,
+.auth-page__note-link:focus-visible {
   outline: 2px solid #493513;
   outline-offset: 2px;
 }
@@ -201,6 +202,24 @@
 .auth-page__canvas:has(.auth-page__submit:is(:hover, :focus, :active))
   .auth-page__button-frame {
   opacity: 1;
+}
+
+.auth-page__confirmation {
+  position: absolute;
+  top: 44.5%;
+  left: 10%;
+  width: 80%;
+  transform: translateY(-50%);
+  color: #211c13;
+  font: 4.2cqw / 1.5 "Courier New", monospace;
+  text-align: center;
+  text-wrap: balance;
+}
+
+.auth-page__confirmation h1 {
+  margin: 0 0 3cqw;
+  font-size: 7cqw;
+  line-height: 1.2;
 }
 
 .auth-page__messages {
