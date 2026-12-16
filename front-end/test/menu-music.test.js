@@ -9,14 +9,25 @@ const ready = (ambientVolume) => ({
   loading: false, error: "", data: { settings: { soundVolume: 70, ambientVolume } },
 });
 
-test("guest and account music uses the saved ambient volume only on menus", () => {
+test("menu music scales the saved ambient volume for guests and accounts", () => {
   for (const path of ["/starting", "/play", "/play/chapters", "/play/inventory/"]) {
-    assert.equal(menuMusicVolume(path, guest, ready(50)), 0.5);
-    assert.equal(menuMusicVolume(path, account, ready(23)), 0.23);
+    assert.equal(menuMusicVolume(path, guest, ready(50)), 0.35);
+    assert.equal(menuMusicVolume(path, account, ready(100)), 0.7);
     assert.equal(menuMusicVolume(path, guest, ready(0)), 0);
   }
-  for (const path of ["/", "/login", "/chat/ona", "/the-white-bench/1", "/plots"]) {
+  for (const path of ["/", "/login", "/chat/ona", "/the-white-bench/1", "/plots-old", "/collections-old"]) {
     assert.equal(menuMusicVolume(path, account, ready(100)), 0);
+  }
+});
+
+test("collection photos, plot categories and text share the current menu music level", () => {
+  const volume = menuMusicVolume("/starting", account, ready(50));
+  for (const path of [
+    "/collections", "/plots", "/plots/characters", "/plots/characters/ona",
+    "/plots/chapters/ancient-gold-coin", "/plots/objects/", "/plots/objects/coin",
+  ]) {
+    assert.equal(menuMusicVolume(path, account, ready(50)), volume);
+    assert.equal(menuMusicVolume(path, account, ready(0)), 0);
   }
 });
 

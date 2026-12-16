@@ -20,7 +20,7 @@ export default function StoryGuide(props) {
   return <OnboardingGuide {...props} steps={props.replay ? replaySteps : steps} />;
 }
 
-export function OnboardingGuide({ ready, replay = false, canvasRef, steps, seenKey = "storyGuideSeen", triggerClassName = "game__tool", label = "How to play" }) {
+export function OnboardingGuide({ ready, onOpen, replay = false, canvasRef, steps, seenKey = "storyGuideSeen", triggerClassName = "game__tool", label = "How to play" }) {
   const { user } = useAuth();
   const [seen, setSeen] = useState(() => user ? null : readGuestGuide(seenKey) || guestGuidesSeen.has(seenKey));
   const [dismissed, setDismissed] = useState(false);
@@ -81,7 +81,7 @@ export function OnboardingGuide({ ready, replay = false, canvasRef, steps, seenK
   return (
     <>
       <button ref={trigger} className={`${triggerClassName} story-guide__trigger`} type="button" disabled={!ready}
-        aria-label={label} aria-haspopup="dialog" title={label} onClick={() => setRequested(true)}>?</button>
+        aria-label={label} aria-haspopup="dialog" title={label} onClick={() => { onOpen?.(); setRequested(true); }}>?</button>
       {open && createPortal(
         <GuideDialog steps={steps} canvasRef={canvasRef} trigger={trigger}
           saving={saving} error={error} onClose={finish} onDismiss={dismiss} />,

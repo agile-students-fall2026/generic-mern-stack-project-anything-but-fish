@@ -1,3 +1,4 @@
+import { useSoundEffects } from "./SoundEffects";
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link, Navigate, Outlet, useLocation, useMatch, useNavigate, useParams } from "react-router-dom";
 import StoryScene from "./StoryScene.jsx";
@@ -118,6 +119,7 @@ function GameReader({ story, nextStory, checkingSession, progressEnabled, replay
   const { id: chapterId, title: chapterTitle, path: gamePath, entries: storyEntries } = story;
   const firstStory = storyChapters[0];
   const { language } = useGameSettings();
+  const play = useSoundEffects();
   const { page } = useParams();
   const navigate = useNavigate();
   const location = useLocation();
@@ -252,7 +254,10 @@ function GameReader({ story, nextStory, checkingSession, progressEnabled, replay
         setExitKey(null);
         return;
       }
-    } else if (progressPending) {
+    }
+
+    play("doorClose");
+    if (!chapter.error && progressPending) {
       setExitKey(location.key);
       return;
     }
@@ -268,18 +273,28 @@ function GameReader({ story, nextStory, checkingSession, progressEnabled, replay
 
   const chapterLocked = guestLocked || chapter.error?.status === 403;
 
-  if (
-    checkingSession ||
-    chapter.loading ||
-    chapterLocked ||
-    unavailableEntry ||
-    lockedPage ||
-    chapter.error?.action === "read"
-  ) {
+  const checkingProgress = checkingSession || chapter.loading;
+  const blocked = chapterLocked || unavailableEntry || lockedPage || chapter.error?.action === "read";
+  const loadingStory = checkingProgress || (
+    !blocked && !preload.error && !sceneError && (!preload.ready || !sceneReady)
+  );
+
+  // One uninterrupted recording through progress, preloading and first-frame decode.
+  useEffect(() => {
+    if (!loadingStory) return;
+    let stop;
+    const frame = requestAnimationFrame(() => { stop = play("loading"); });
+    return () => {
+      cancelAnimationFrame(frame);
+      stop?.();
+    };
+  }, [loadingStory, play]);
+
+  if (checkingProgress || blocked) {
     return (
       <main className="game" aria-label="Story">
         <div className="game__loading">
-          {checkingSession || chapter.loading ? (
+          {checkingProgress ? (
             <p role="status">Loading your chapter progress…</p>
           ) : (
             <>

@@ -1,3 +1,4 @@
+import { useSoundEffects } from "./SoundEffects";
 import { useRef, useState } from "react";
 import { useAuth } from "../auth/AuthContext";
 import { useNavigate } from "react-router-dom";
@@ -7,6 +8,8 @@ import MainMenuGuide from "./MainMenuGuide";
 
 export default function MainScreen() {
   const navigate = useNavigate();
+  const play = useSoundEffects();
+  const click = () => play("click");
   const { user, loading, logout } = useAuth();
   const menuItems = [
     { label: "Start Game", path: user ? "/play" : `${storyChapters[0].path}/1`, guideTarget: "start", disabled: loading },
@@ -25,19 +28,25 @@ export default function MainScreen() {
     finally { setBusy(false); }
   }
 
+  function selectAuth() {
+    click();
+    if (user) handleLogout();
+    else navigate("/login");
+  }
+
   const authButton = !loading && (
     <div className="main-screen__auth">
       {error && <p role="alert">{error}</p>}
-      <button type="button" disabled={busy} onClick={user ? handleLogout : () => navigate("/login")}>
+      <button type="button" disabled={busy} onClick={selectAuth}>
         {user ? (busy ? "Logging out…" : "Log Out") : "Log In"}
       </button>
     </div>
   );
 
   return (
-    <MainMenuLayout menuItems={menuItems} canvasRef={canvasRef}
+    <MainMenuLayout menuItems={menuItems} onSelect={click} canvasRef={canvasRef}
       guide={<>
-        <MainMenuGuide key={user?.id ?? "guest"} ready={!loading} canvasRef={canvasRef} />
+        <MainMenuGuide onOpen={click} key={user?.id ?? "guest"} ready={!loading} canvasRef={canvasRef} />
         {authButton}
       </>} />
   );

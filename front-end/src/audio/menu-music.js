@@ -1,13 +1,10 @@
-const menuPath = /^\/(?:starting|play(?:\/chapters|\/inventory)?)\/?$/i;
+import { savedVolume } from "./playback.js";
+
+const menuMusicGain = 0.7;
+const menuPath = /^\/(?:starting|play(?:\/chapters|\/inventory)?|collections|plots(?:\/[^/]+){0,2})\/?$/i;
 
 export function menuMusicVolume(pathname, session, settings) {
-  // A failed session check can still return guest defaults for a signed-in player.
-  if (!menuPath.test(pathname) || session.loading || session.error || settings.loading || settings.error) {
-    return 0;
-  }
-
-  const percent = settings.data?.settings?.ambientVolume;
-  return Number.isInteger(percent) && percent >= 0 && percent <= 100 ? percent / 100 : 0;
+  return menuPath.test(pathname) ? savedVolume(session, settings, "ambientVolume") * menuMusicGain : 0;
 }
 
 export function syncMenuMusic(audio, volume) {

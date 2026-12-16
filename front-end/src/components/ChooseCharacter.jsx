@@ -1,3 +1,4 @@
+import BackLink from "./BackLink";
 import { Link, useNavigate } from "react-router-dom";
 import { useAuth } from "../auth/AuthContext";
 import { useGameData } from "../hooks/useGameData";
@@ -29,7 +30,7 @@ function CharacterSelection({ checkingSession, user }) {
           height="3249"
           draggable={false}
         />
-        <Link
+        <BackLink
           className="choose-character__back"
           to="/starting"
           aria-label="Back to home"
@@ -41,7 +42,7 @@ function CharacterSelection({ checkingSession, user }) {
             height="152"
             draggable={false}
           />
-        </Link>
+        </BackLink>
         <nav className="choose-character__list" aria-label="Characters">
           {(waiting || error || characters.length === 0) && (
             <div className="choose-character__status">

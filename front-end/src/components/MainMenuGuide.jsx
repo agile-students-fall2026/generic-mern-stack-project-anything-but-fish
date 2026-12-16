@@ -7,7 +7,7 @@ const steps = [
   { target: "plots", title: "The Text Archive", text: "Find all your unlocked story text, character notes, and object records in one place. Use the library machine to read them again." },
 ];
 
-export default function MainMenuGuide({ ready, canvasRef }) {
-  return <OnboardingGuide ready={ready} canvasRef={canvasRef} steps={steps} seenKey="mainMenuGuideSeen"
+export default function MainMenuGuide({ ready, canvasRef, onOpen }) {
+  return <OnboardingGuide onOpen={onOpen} ready={ready} canvasRef={canvasRef} steps={steps} seenKey="mainMenuGuideSeen"
     triggerClassName="main-screen__guide" label="Main menu guide" />;
 }
