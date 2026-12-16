@@ -4,11 +4,13 @@ import {
   Link,
   Outlet,
   useLocation,
+  useMatch,
   useNavigate,
   useParams,
 } from "react-router-dom";
 import { getChatHistory, sendChatMessage } from "../lib/chat-api";
 import { useAuth } from "../auth/AuthContext";
+import useTypewriter from "../hooks/useTypewriter.js";
 import environment from "../assets/chat/environment.png";
 import cislo from "../assets/chat/cislo.png";
 import ona from "../assets/chat/ona-portrait.png";
@@ -60,6 +62,21 @@ export default function CharacterChat() {
   );
 }
 
+function NpcReply({ text, panelOpen, conversationRef }) {
+  const inChat = useMatch("/chat/:name");
+  const { visibleText, isTyping } = useTypewriter(text, panelOpen && !!inChat);
+
+  useEffect(() => {
+    const log = conversationRef.current;
+    // Follow new lines unless the reader scrolled up to an older message.
+    if (log && log.scrollHeight - log.clientHeight - log.scrollTop < 48) {
+      log.scrollTop = log.scrollHeight;
+    }
+  }, [visibleText, conversationRef]);
+
+  return <p aria-busy={isTyping}>{visibleText}</p>;
+}
+
 function CharacterConversation({ checkingSession }) {
   const { name } = useParams();
   const location = useLocation();
@@ -81,6 +98,8 @@ function CharacterConversation({ checkingSession }) {
     ? CHARACTER_PORTRAITS[name]
     : null;
   const waiting = loading || checkingSession;
+  const content = draft.trim();
+  const visibleMessages = sending ? [...messages, { role: "user", content }] : messages;
   const accessDenied = [401, 403, 404].includes(errorStatus);
 
   useEffect(() => {
@@ -155,7 +174,6 @@ function CharacterConversation({ checkingSession }) {
   async function handleSend(event) {
     event.preventDefault();
 
-    const content = draft.trim();
     if (!content || waiting || sending || accessDenied) return;
 
     setPanelOpen(true);
@@ -287,7 +305,7 @@ function CharacterConversation({ checkingSession }) {
               </p>
             )}
 
-            {messages.map(({ role, content }, index) => (
+            {visibleMessages.map(({ role, content }, index) => (
               <div
                 className={`character-chat__message character-chat__message--${role}`}
                 key={index}
@@ -295,15 +313,13 @@ function CharacterConversation({ checkingSession }) {
                 <span className="character-chat__speaker">
                   {role === "user" ? "You" : displayName}
                 </span>
-                <p>{content}</p>
+                {role === "assistant" && index === messages.length - 1 ? (
+                  <NpcReply text={content} panelOpen={panelOpen} conversationRef={conversationRef} />
+                ) : (
+                  <p>{content}</p>
+                )}
               </div>
             ))}
-
-            {sending && (
-              <p className="character-chat__status">
-                Waiting for a reply...
-              </p>
-            )}
           </div>
 
           {!waiting && error && (
@@ -334,7 +350,7 @@ function CharacterConversation({ checkingSession }) {
             className="character-chat__input"
             aria-label={`Message ${displayName}`}
             name="message"
-            value={draft}
+            value={sending ? "" : draft}
             maxLength={2000}
             onChange={(event) => setDraft(event.target.value)}
             onKeyDown={handleMessageKeyDown}
@@ -344,7 +360,7 @@ function CharacterConversation({ checkingSession }) {
           <button
             className="character-chat__send"
             type="submit"
-            disabled={waiting || sending || accessDenied || !draft.trim()}
+            disabled={waiting || sending || accessDenied || !content}
           >
             Send
           </button>

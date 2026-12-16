@@ -99,7 +99,7 @@
     calc(80 / 3249 * 100%),
     calc((100% - 100svh) / 2 + max(8px, env(safe-area-inset-top)))
   );
-  width: 8%;
+  width: calc(152 / 1500 * 100%);
   touch-action: manipulation;
 }
 

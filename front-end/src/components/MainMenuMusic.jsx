@@ -1,17 +1,27 @@
 import { useLayoutEffect, useRef, useState } from "react";
-import { useLocation } from "react-router-dom";
+import { useLocation, useMatch } from "react-router-dom";
 import { useAuth } from "../auth/AuthContext";
 import { useGameSettings } from "../settings/GameSettingsContext";
 import { menuMusicVolume, syncMenuMusic } from "../audio/menu-music.js";
 import { createBufferedLoop } from "../audio/buffered-loop.js";
+import { savedVolume } from "../audio/playback.js";
 import menuMusic from "../assets/audio/main-menu.mp3";
+import chatMusic from "../assets/audio/chat.mp3";
 
 export default function MainMenuMusic() {
   const { pathname } = useLocation();
+  const inChat = useMatch("/chat/*");
   const session = useAuth();
   const settings = useGameSettings();
   const volume = menuMusicVolume(pathname, session, settings);
-  return <MusicLoop src={menuMusic} volume={volume} />;
+  return (
+    <>
+      <MusicLoop src={menuMusic} volume={volume} />
+      {inChat && (
+        <MusicLoop src={chatMusic} volume={savedVolume(session, settings, "ambientVolume") * 0.13} fadeInMs={2000} />
+      )}
+    </>
+  );
 }
 
 export function MusicLoop({ seamless, ...props }) {

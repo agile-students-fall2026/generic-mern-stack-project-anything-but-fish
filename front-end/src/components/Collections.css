@@ -103,7 +103,7 @@
     calc(65 / 3249 * 100%),
     calc((100% - 100svh) / 2 + max(8px, env(safe-area-inset-top)))
   );
-  width: calc(120 / 1500 * 100%);
+  width: calc(152 / 1500 * 100%);
   touch-action: manipulation;
 }
 
@@ -202,14 +202,15 @@
   outline-offset: -3px;
 }
 
-.collections__guide {
+.collections__guide.story-guide__trigger {
   position: absolute;
   right: calc(95 / 1500 * 100%);
   top: max(
     calc(65 / 3249 * 100%),
     calc((100% - 100svh) / 2 + max(8px, env(safe-area-inset-top)))
   );
-  width: max(36px, calc(120 / 1500 * 100%));
+  width: calc(152 / 1500 * 100%);
+  min-height: 0;
   aspect-ratio: 1;
   padding: 0;
   touch-action: manipulation;
