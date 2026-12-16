@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { useGameData } from "../hooks/useGameData";
+import { useSoundEffects } from "./SoundEffects";
 import ItemIcon, { itemIconImages } from "./ItemIcon";
 import bannerAsset from "../assets/inventory/item-acquired-banner.png";
 import "./ItemAcquired.css";
@@ -8,9 +9,11 @@ import "./ItemAcquired.css";
 export const itemAcquiredImages = [bannerAsset, ...itemIconImages];
 
 function AcquiredBanner({ label, onDismiss, children }) {
+  const play = useSoundEffects();
   return (
     <div className="item-acquired" role="status" aria-live="polite" aria-atomic="true"
       aria-label={label}
+      onAnimationStart={(event) => { if (event.target === event.currentTarget) play("unlock"); }}
       onAnimationEnd={(event) => { if (event.target === event.currentTarget) onDismiss?.(); }}>
       <img className="item-acquired__banner" src={bannerAsset} alt="" draggable={false} />
       {children}
