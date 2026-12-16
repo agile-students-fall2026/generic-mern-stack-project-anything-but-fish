@@ -1,3 +1,4 @@
+import { useSoundEffects } from "./SoundEffects";
 import { useEffect, useState } from "react";
 import { Link, Outlet, useLocation, useNavigate } from "react-router-dom";
 import { useAuth } from "../auth/AuthContext";
@@ -12,9 +13,12 @@ const chapterCamera = { scale: 1.55, x: 90, y: 92, duration: 1200 };
 export default function GameMenu({ chapterSelect = false }) {
   const { user, loading, error, retry } = useAuth();
   const location = useLocation();
+  const play = useSoundEffects();
   const heading = chapterSelect ? "Chapter Select" : "Start Game";
   const camera = chapterSelect ? chapterCamera : gameCamera;
-  const footer = <Link to={chapterSelect ? "/play" : "/starting"}>Back</Link>;
+  const footer = (
+    <Link to={chapterSelect ? "/play" : "/starting"} onClick={() => play("menuBack")}>Back</Link>
+  );
 
   if (loading || !user) {
     return (
@@ -32,6 +36,8 @@ export default function GameMenu({ chapterSelect = false }) {
 
 function GameMenuContents({ chapterSelect, heading, footer, camera }) {
   const navigate = useNavigate();
+  const play = useSoundEffects();
+  const click = () => play("click");
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -65,8 +71,8 @@ function GameMenuContents({ chapterSelect, heading, footer, camera }) {
       return { label: chapter.title, path: story && `${story.path}/1?from=chapters`, disabled: !story };
     })
     : [
-      { label: "Continue", path: resumePage ? `${resumeStory.path}/${resumePage}` : null, disabled: !resumePage },
-      { label: "Chapter Select", path: "/play/chapters" },
+      { label: "Continue", path: resumePage ? `${resumeStory.path}/${resumePage}` : null, disabled: !resumePage, onSelect: click },
+      { label: "Chapter Select", path: "/play/chapters", onSelect: click },
       { label: "Inventory", path: "/play/inventory" },
     ];
 

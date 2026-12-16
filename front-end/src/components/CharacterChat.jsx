@@ -1,3 +1,4 @@
+import BackLink from "./BackLink";
 import { useEffect, useRef, useState } from "react";
 import {
   Link,
@@ -372,7 +373,7 @@ function CharacterConversation({ checkingSession }) {
         </form>
 
         <nav className="character-chat__tools" aria-label="Chat options">
-          <Link
+          <BackLink
             className="character-chat__tool"
             to="/chat"
             aria-label="Back to characters"
@@ -384,7 +385,7 @@ function CharacterConversation({ checkingSession }) {
               height="152"
               draggable={false}
             />
-          </Link>
+          </BackLink>
           <Link
             className="character-chat__tool"
             to="inventory"

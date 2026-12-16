@@ -1,6 +1,8 @@
+import BackLink from "./BackLink";
 import { useEffect, useRef, useState } from "react";
 import { Link, useLocation } from "react-router-dom";
 import CollectionsGuide from "./CollectionsGuide";
+import { useSoundEffects } from "./SoundEffects";
 import { useAuth } from "../auth/AuthContext";
 import { useGameData } from "../hooks/useGameData";
 import GameDataStatus from "./GameDataStatus";
@@ -49,15 +51,16 @@ function CollectionsCanvas({ items = [], onSelect, canvasRef, guideReady }) {   
           data-guide={index === 0 ? "photo" : undefined}
           aria-label={`View ${item.title}`} aria-haspopup="dialog" onClick={() => onSelect(item.id)} />
       ))}
-      <Link className="collections__back" to="/starting" aria-label="Back to home">
+      <BackLink className="collections__back" to="/starting" aria-label="Back to home">
         <img src={backIcon} alt="" width="152" height="152" draggable={false} />
-      </Link>
+      </BackLink>
       {canvasRef && <CollectionsGuide ready={guideReady} canvasRef={canvasRef} />}
     </div>
   );
 }
 
 function CollectionsContents() {
+  const play = useSoundEffects();
   const { data, loading, error, retry } = useGameData("collections");
   const collectionItems = loading || error ? [] : (data?.items ?? []).filter((item) => Object.hasOwn(photoArtwork, item.id));
   const [selectedId, setSelectedId] = useState(null);
@@ -72,6 +75,11 @@ function CollectionsContents() {
     else if (!selectedItem && dialog.open) dialog.close();
   }, [selectedItem]);
 
+  function openDetails(id) {
+    play("paper");
+    setSelectedId(id);
+  }
+
   function closeDetails() {
     dialogRef.current.close();
     setSelectedId(null);
@@ -79,7 +87,7 @@ function CollectionsContents() {
 
   return (
     <main className="collections" aria-label="Collections">
-      <CollectionsCanvas items={collectionItems} onSelect={setSelectedId} canvasRef={canvasRef} guideReady={guideReady} />
+      <CollectionsCanvas items={collectionItems} onSelect={openDetails} canvasRef={canvasRef} guideReady={guideReady} />
 
       {(loading || error || collectionItems.length === 0) && (
         <div className="collections__status">
